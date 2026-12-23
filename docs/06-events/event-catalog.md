@@ -1,0 +1,151 @@
+# Event Catalog
+
+| | |
+|---|---|
+| **Phiên bản** | 0.1 (Draft) |
+| **Cập nhật** | 2026-12-22 |
+| **Broker** | Apache Kafka (KRaft) |
+| **Đặc tả máy đọc được** | (Có thể bổ sung) AsyncAPI 3.0 tại `docs/06-events/asyncapi.yaml` |
+
+---
+
+## 1. Quy ước
+
+| Hạng mục | Quy ước |
+|---|---|
+| Tên topic | `<domain>.<events\|commands>.v<major>`, ví dụ `wallet.events.v1` |
+| Event | Thì quá khứ, mô tả điều **đã xảy ra**: `WalletCreated`, `PaymentSucceeded` |
+| Command | Thể mệnh lệnh, yêu cầu **một** service cụ thể làm gì đó: `CreditWallet`, `RequestPayout` |
+| Định dạng | JSON (UTF-8). Có thể nâng lên Avro + Schema Registry |
+| Message key | `aggregateId` (ví dụ `transactionId`, `userId`), đảm bảo **thứ tự** theo aggregate |
+| Delivery | **At-least-once**. Consumer **bắt buộc idempotent** theo `eventId` |
+| Producer config | `acks=all`, `enable.idempotence=true`, `max.in.flight.requests.per.connection=5` |
+| Consumer config | `enable.auto.commit=false`, commit sau khi xử lý xong, `isolation.level=read_committed` |
+| Retry / DLT | Spring Kafka `@RetryableTopic`: 3 lần retry (1s, 10s, 60s), sau đó `<topic>.dlt` |
+| Headers | `traceparent`, `eventType`, `eventVersion`, `producer` |
+
+---
+
+## 2. Envelope chuẩn
+
+```json
+{
+  "eventId": "0193f2b0-1111-7aaa-8bbb-ccccdddd0001",
+  "eventType": "TransactionCompleted",
+  "eventVersion": 1,
+  "occurredAt": "2026-12-22T08:30:00.123Z",
+  "producer": "transaction-service",
+  "aggregateType": "Transaction",
+  "aggregateId": "0193f2a4-8d00-7f11-a1b2-c3d4e5f60718",
+  "correlationId": "0193f2a4-8d00-7f11-a1b2-c3d4e5f60718",
+  "causationId": "0193f2b0-0000-7aaa-8bbb-ccccdddd0000",
+  "payload": { }
+}
+```
+
+- `correlationId`: ID của saga (= `transactionId`), giúp gom mọi message của cùng một giao dịch.
+- `causationId`: `eventId` của message đã gây ra message này, dùng để dựng chuỗi nhân quả khi debug.
+
+```java
+public record EventEnvelope<T>(
+    UUID eventId, String eventType, int eventVersion, Instant occurredAt,
+    String producer, String aggregateType, UUID aggregateId,
+    UUID correlationId, UUID causationId, T payload) {}
+```
+
+---
+
+## 3. Danh sách topic
+
+| Topic | Producer | Consumers | Key | Partitions | Retention |
+|---|---|---|---|---|---|
+| `user.events.v1` | user-service | wallet-service, notification-service | `userId` | 3 | 7 ngày |
+| `wallet.events.v1` | wallet-service | transaction-service | `referenceId` / `accountId` | 6 | 7 ngày |
+| `wallet.commands.v1` | transaction-service | wallet-service | `transactionId` | 6 | 7 ngày |
+| `transaction.events.v1` | transaction-service | notification-service | `transactionId` | 6 | 7 ngày |
+| `payment.commands.v1` | transaction-service | payment-service | `transactionId` | 3 | 7 ngày |
+| `payment.events.v1` | payment-service | transaction-service | `transactionId` | 3 | 7 ngày |
+| `*.dlt` | Spring Kafka | (người vận hành) | giữ nguyên | 1 | 30 ngày |
+
+---
+
+## 4. Chi tiết message
+
+### 4.1 `user.events.v1`
+
+| eventType | Khi nào | Payload |
+|---|---|---|
+| `UserRegistered` | Onboarding thành công | `{ userId, email, phoneNumber, fullName }` |
+| `KycStatusChanged` | KYC được duyệt hoặc từ chối | `{ userId, oldStatus, newStatus, reason }` |
+
+### 4.2 `wallet.events.v1`
+
+| eventType | Khi nào | Payload |
+|---|---|---|
+| `WalletCreated` | Tạo ví | `{ walletId, ownerId, currency }` |
+| `WalletPostingCompleted` | Ghi sổ thành công | `{ ledgerTransactionId, referenceId, postingType, entries: [{accountId, direction, amount, balanceAfter}] }` |
+| `WalletPostingRejected` | Lệnh ghi sổ (Kafka command) bị từ chối | `{ referenceId, postingType, code }`, `code` theo từng command ở §4.3 |
+| `WalletStatusChanged` | Admin khóa/mở ví | `{ walletId, oldStatus, newStatus, reason }` |
+
+### 4.3 `wallet.commands.v1`
+
+| commandType | Ý nghĩa | Payload |
+|---|---|---|
+| `CreditWallet` | Ghi có khi nạp tiền (`TOPUP_CREDIT`) | `{ referenceId, ownerId, amount, currency }` |
+| `SettleWithdrawal` | Quyết toán rút tiền (`WITHDRAW_SETTLE`) | `{ referenceId, ownerId, amount, fee, currency }` |
+| `ReleaseFunds` | Hoàn tiền giữ (`WITHDRAW_RELEASE`), dùng làm compensation | `{ referenceId, ownerId, amount, fee, currency }` |
+
+Các trường mang cùng nghĩa với lệnh REST ([API §4.5](../05-api/api-specification.md#45-post-internalpostings-nội-bộ)); chỉ khác là tiền viết phẳng (`amount`, `fee`, `currency`) như mọi event trong catalog này.
+
+**`code` của `WalletPostingRejected`** (SDD §3.2–§3.4). Ba command này không chặn ví khóa (BR-08, BR-10), và RELEASE/SETTLE chỉ lấy đúng số đang giữ, nên **không** bao giờ có `INSUFFICIENT_FUNDS` hay `WALLET_LOCKED`.
+
+| Command | `code` có thể có |
+|---|---|
+| `CreditWallet` | `VALIDATION_ERROR`, `IDEMPOTENCY_KEY_REUSED`. `WALLET_NOT_FOUND` là tạm thời (ví đang được tạo): consumer gửi lại theo retry topic thay vì phát `Rejected`, vì tiền nạp đã thu (BR-10, M4-06) |
+| `SettleWithdrawal`, `ReleaseFunds` | `INVALID_STATE_TRANSITION` (chưa giữ tiền, hoặc đã kết thúc theo hướng kia), `VALIDATION_ERROR` (khác ví, số tiền hoặc phí của HOLD), `IDEMPOTENCY_KEY_REUSED` |
+
+`SettleWithdrawal` và `ReleaseFunds` phải mang đúng `amount` và `fee` như lúc giữ tiền (`WITHDRAW_HOLD`): wallet-service đối chiếu với bản HOLD và từ chối nếu lệch hoặc nếu lần rút đã kết thúc (SDD §3.2, INV-8).
+
+Phản hồi của command: `WalletPostingCompleted` hoặc `WalletPostingRejected` trên `wallet.events.v1`, cùng `correlationId`.
+
+### 4.4 `transaction.events.v1`
+
+| eventType | Payload |
+|---|---|
+| `TransactionCompleted` | `{ transactionId, type, userId, userEmail, counterpartyUserId, counterpartyEmail, amount, fee, currency, completedAt }` |
+| `TransactionFailed` | `{ transactionId, type, userId, userEmail, amount, currency, failureCode }` |
+| `TransactionReversed` | `{ transactionId, reversedBy, reason, reversedAt }` |
+
+> Payload mang sẵn `email` để notification-service không phải gọi ngược sang user-service. Đây là kiểu **Event-Carried State Transfer**.
+
+### 4.5 `payment.commands.v1` / `payment.events.v1`
+
+| Type | Topic | Payload |
+|---|---|---|
+| `RequestPayout` | commands | `{ transactionId, amount, currency, bankAccount: {bankCode, accountNumber, accountName} }` |
+| `PaymentSucceeded` | events | `{ transactionId, paymentId, providerRef, amount, currency }` |
+| `PaymentFailed` | events | `{ transactionId, paymentId, reason }` |
+| `PayoutSucceeded` | events | `{ transactionId, paymentId, providerRef, amount }` |
+| `PayoutFailed` | events | `{ transactionId, paymentId, reason }` |
+
+---
+
+## 5. Tiến hóa schema (Schema evolution)
+
+| Thay đổi | Được phép trong cùng version? |
+|---|---|
+| Thêm trường optional | ✅ (consumer bỏ qua trường lạ) |
+| Xóa trường / đổi tên / đổi kiểu | ❌ Tạo `eventVersion` mới hoặc topic `.v2` |
+| Đổi nghĩa trường | ❌ |
+
+Khi chuyển `.v1` sang `.v2`: producer publish song song cả hai topic, consumer chuyển dần, sau đó mới tắt `.v1`.
+
+---
+
+## 6. Xử lý DLT
+
+1. Có message trong DLT thì alert `KafkaDltNotEmpty` bật.
+2. Người vận hành xem message bằng Kafka UI, xác định nguyên nhân (bug hay dữ liệu xấu).
+3. Sửa bug và deploy, sau đó **replay** message từ DLT về topic gốc bằng script `infra/scripts/replay-dlt.sh`. Replay an toàn vì consumer idempotent.
+
+Xem runbook: [Deployment & Operations §7](../10-operations/deployment-and-operations.md#7-runbooks).

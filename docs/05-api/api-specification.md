@@ -1,0 +1,329 @@
+# API Specification
+
+| | |
+|---|---|
+| **Phiên bản API** | v1 |
+| **Phiên bản tài liệu** | 0.1 (Draft) |
+| **Cập nhật** | 2026-12-22 |
+| **Base URL (local)** | `http://localhost:8080` (api-gateway) |
+| **Đặc tả máy đọc được** | Mỗi service sinh OpenAPI 3 tại `/v3/api-docs`. Gateway gom lại tại `/swagger-ui.html` |
+
+> Tài liệu này là **hợp đồng API ở mức thiết kế**. Khi đã code, file OpenAPI sinh từ code là nguồn sự thật. CI kiểm tra breaking change bằng `openapi-diff`.
+
+---
+
+## 1. Quy ước chung
+
+| Hạng mục | Quy ước |
+|---|---|
+| Định dạng | `application/json; charset=utf-8`, trường dạng `camelCase` |
+| Xác thực | `Authorization: Bearer <access_token>` (JWT từ Keycloak) |
+| Tiền | Số nguyên theo minor unit: `{"amount": 150000, "currency": "VND"}` |
+| Thời gian | ISO-8601 UTC: `2026-12-22T08:30:00Z` |
+| ID | UUID dạng chuỗi |
+| Idempotency | `Idempotency-Key: <UUID>` **bắt buộc** với mọi `POST` tạo giao dịch |
+| Tracing | Client có thể gửi `X-Request-Id`. Gateway sinh nếu thiếu, và response luôn trả lại header này |
+| Phân trang | Cursor: `?limit=20&cursor=<opaque>` → `{ "items": [...], "nextCursor": "..." \| null }` |
+| Rate limit | Response có `X-RateLimit-Remaining`. Vượt giới hạn trả `429` kèm `Retry-After` |
+
+---
+
+## 2. Endpoints
+
+### 2.1 Users (`user-service`)
+
+| Method | Path | Mô tả | Role | FR |
+|---|---|---|---|---|
+| POST | `/api/v1/users/me/onboarding` | Tạo hồ sơ từ JWT (idempotent) | USER | FR-USR-01 |
+| GET | `/api/v1/users/me` | Xem hồ sơ | USER | FR-USR-02 |
+| PATCH | `/api/v1/users/me` | Cập nhật họ tên, ngày sinh | USER | FR-USR-02 |
+| PUT | `/api/v1/users/me/pin` | Thiết lập / đổi PIN | USER | FR-USR-03 |
+| POST | `/api/v1/users/me/kyc` | Nộp KYC | USER | FR-USR-04 |
+| GET | `/api/v1/users/lookup?phone=` | Tra người nhận (tên đã che) | USER | FR-USR-05 |
+
+### 2.2 Wallets (`wallet-service`)
+
+| Method | Path | Mô tả | Role | FR |
+|---|---|---|---|---|
+| GET | `/api/v1/wallets/me` | Số dư và trạng thái ví | USER | FR-WAL-01 |
+| GET | `/api/v1/wallets/me/statement?from=&to=&limit=&cursor=` | Sao kê | USER | FR-WAL-02 |
+
+### 2.3 Transactions (`transaction-service`)
+
+| Method | Path | Mô tả | Role | FR |
+|---|---|---|---|---|
+| POST | `/api/v1/transfers` | Chuyển P2P | USER | FR-TRF-01..04 |
+| POST | `/api/v1/topups` | Tạo yêu cầu nạp | USER | FR-TOP-01 |
+| POST | `/api/v1/withdrawals` | Tạo yêu cầu rút | USER | FR-WDR-01 |
+| GET | `/api/v1/transactions?type=&status=&from=&to=&limit=&cursor=` | Danh sách giao dịch của tôi | USER | FR-TXN-01 |
+| GET | `/api/v1/transactions/{id}` | Chi tiết và lịch sử trạng thái | USER | FR-TXN-02 |
+
+### 2.4 Payments (`payment-service`)
+
+| Method | Path | Mô tả | Auth |
+|---|---|---|---|
+| POST | `/api/v1/payments/webhooks/{provider}` | Nhận webhook từ cổng thanh toán | **HMAC signature** (không dùng JWT) |
+
+### 2.5 Admin
+
+| Method | Path | Service | FR |
+|---|---|---|---|
+| GET | `/api/v1/admin/transactions?userId=&status=&type=&from=&to=` | transaction | FR-ADM-01 |
+| POST | `/api/v1/admin/transactions/{id}/reversal` | transaction | FR-ADM-02 |
+| PATCH | `/api/v1/admin/wallets/{walletId}/status` | wallet | FR-WAL-03 |
+| GET | `/api/v1/admin/reconciliation-reports?date=` | payment | FR-REC-01 |
+
+Tất cả yêu cầu role `ADMIN` và được ghi audit (FR-ADM-03).
+
+### 2.6 Internal (gateway **không** expose, yêu cầu token service-account có role `INTERNAL_SERVICE`)
+
+| Method | Path | Service | Gọi bởi |
+|---|---|---|---|
+| GET | `/internal/users/{id}` | user | transaction |
+| GET | `/internal/users?phone=` | user | transaction |
+| POST | `/internal/users/{id}/pin/verify` | user | transaction |
+| GET | `/internal/wallets?ownerId=` | wallet | transaction |
+| POST | `/internal/postings` | wallet | transaction |
+| GET | `/internal/postings?referenceId=&postingType=` | wallet | transaction (recovery) |
+| POST | `/internal/payments` | payment | transaction |
+
+---
+
+## 3. Xử lý lỗi
+
+Theo **RFC 9457 Problem Details**, bổ sung trường `code` (mã nghiệp vụ ổn định, client dựa vào mã này để xử lý) và `traceId`.
+
+```json
+HTTP/1.1 422 Unprocessable Content
+Content-Type: application/problem+json
+
+{
+  "type": "https://docs.dwallet.local/errors/insufficient-funds",
+  "title": "Insufficient funds",
+  "status": 422,
+  "code": "INSUFFICIENT_FUNDS",
+  "detail": "Số dư không đủ để thực hiện giao dịch.",
+  "instance": "/api/v1/transfers",
+  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+  "errors": null
+}
+```
+
+### 3.1 Bảng mã HTTP
+
+| HTTP | Khi nào |
+|---|---|
+| 200 | Thành công (đọc dữ liệu, hoặc giao dịch hoàn tất đồng bộ) |
+| 201 | Tạo tài nguyên mới (topup tạo xong) |
+| 202 | Đã tiếp nhận, đang xử lý (withdrawal, P2P bị timeout nội bộ) |
+| 400 | Request sai định dạng, thiếu `Idempotency-Key` |
+| 401 | Thiếu hoặc sai token, sai chữ ký webhook |
+| 403 | Không đủ quyền |
+| 404 | Không tìm thấy, **hoặc** tài nguyên không thuộc về user (không tiết lộ là tài nguyên có tồn tại) |
+| 409 | Xung đột trạng thái (ví dụ đảo giao dịch đã đảo) hoặc dữ liệu đã thuộc về người khác (SĐT đã đăng ký) |
+| 422 | Vi phạm quy tắc nghiệp vụ |
+| 423 | PIN bị khóa |
+| 429 | Vượt rate limit |
+| 503 | Service phụ thuộc không sẵn sàng (circuit open) |
+
+### 3.2 Mã lỗi nghiệp vụ
+
+| `code` | HTTP | Ý nghĩa |
+|---|---|---|
+| `VALIDATION_ERROR` | 400 | Dữ liệu không hợp lệ (chi tiết nằm trong `errors[]`) |
+| `IDEMPOTENCY_KEY_MISSING` | 400 | Thiếu header `Idempotency-Key` |
+| `IDEMPOTENCY_KEY_REUSED` | 422 | Cùng key nhưng payload khác |
+| `AMOUNT_TOO_SMALL` | 422 | Dưới 1.000 ₫ (BR-02) |
+| `LIMIT_EXCEEDED` | 422 | Vượt hạn mức giao dịch hoặc hạn mức ngày (BR-03, BR-04) |
+| `INSUFFICIENT_FUNDS` | 422 | Không đủ số dư |
+| `SELF_TRANSFER_NOT_ALLOWED` | 422 | Tự chuyển cho mình (BR-06) |
+| `RECIPIENT_NOT_FOUND` | 422 | Không có người dùng nào với SĐT này (transaction-service tra qua user-service) |
+| `WALLET_NOT_FOUND` | 422 | Lệnh ghi sổ tới user có tồn tại nhưng chưa có ví. Ví được tạo bất đồng bộ sau onboarding (≤ 5 giây, FR-USR-01); không ghi bút toán nào. Tạm thời: caller gửi lại sau vài giây (§4.5). `GET /wallets/me` khi chưa có ví trả `404 RESOURCE_NOT_FOUND` |
+| `WALLET_LOCKED` | 422 | Ví gửi hoặc nhận bị khóa (BR-08) |
+| `KYC_REQUIRED` | 422 | Cần KYC để rút tiền |
+| `PIN_NOT_SET` | 422 | Chưa thiết lập PIN |
+| `INVALID_PIN` | 422 | Sai PIN. Response có thêm `remainingAttempts` |
+| `PIN_LOCKED` | 423 | PIN đang bị khóa. Response có thêm `lockedUntil` |
+| `WEAK_PIN` | 422 | PIN quá dễ đoán: lặp số, tuần tự (`123456`) hoặc nằm trong danh sách PIN phổ biến |
+| `NOT_ONBOARDED` | 404 | Đã đăng nhập nhưng chưa tạo hồ sơ. Client gọi `POST /api/v1/users/me/onboarding` trước |
+| `PHONE_NUMBER_TAKEN` | 409 | SĐT đã được tài khoản khác đăng ký |
+| `INVALID_STATE_TRANSITION` | 409 | Ví dụ đảo giao dịch không ở trạng thái `COMPLETED`; hoàn tiền hoặc quyết toán một lệnh rút chưa được giữ tiền, hoặc đã kết thúc theo hướng kia |
+| `REVERSAL_WINDOW_EXPIRED` | 422 | Quá 30 ngày (BR-12) |
+| `DEPENDENCY_UNAVAILABLE` | 503 | Service phụ thuộc lỗi, hoặc ví đang bị posting khác khóa quá `lock_timeout`. Retry cùng request |
+| `RESOURCE_NOT_FOUND` | 404 | Không có endpoint / tài nguyên, hoặc tài nguyên không thuộc về user |
+| `REQUEST_NOT_SUPPORTED` | 405, 406, 415 | Sai method, sai `Accept` / `Content-Type` |
+| `INTERNAL_ERROR` | 500 | Lỗi không mong đợi (chi tiết chỉ có trong log, tra theo `traceId`) |
+
+---
+
+## 4. Ví dụ chi tiết
+
+### 4.1 `POST /api/v1/transfers`
+
+**Request**
+```http
+POST /api/v1/transfers
+Authorization: Bearer eyJhbGciOi...
+Idempotency-Key: 0193f2a4-7c1e-7b3a-9d2f-5e8a1b2c3d4e
+Content-Type: application/json
+
+{
+  "recipientPhone": "+84901234567",
+  "amount": { "amount": 150000, "currency": "VND" },
+  "description": "Tra tien com trua",
+  "pin": "123456"
+}
+```
+
+**Validation**
+| Trường | Quy tắc |
+|---|---|
+| `recipientPhone` | Bắt buộc, E.164, regex `^\+84\d{9}$` |
+| `amount.amount` | Bắt buộc, số nguyên ≥ 1000 |
+| `amount.currency` | `VND` |
+| `description` | Tùy chọn, ≤ 140 ký tự |
+| `pin` | Bắt buộc, 6 chữ số. **Không bao giờ được log** |
+
+**Response `200 OK`** (hoàn tất đồng bộ)
+```json
+{
+  "transactionId": "0193f2a4-8d00-7f11-a1b2-c3d4e5f60718",
+  "type": "TRANSFER",
+  "status": "COMPLETED",
+  "amount": { "amount": 150000, "currency": "VND" },
+  "fee": { "amount": 0, "currency": "VND" },
+  "counterparty": { "userId": "0193...", "maskedName": "Nguyễn V*** A" },
+  "description": "Tra tien com trua",
+  "createdAt": "2026-12-22T08:30:00Z",
+  "completedAt": "2026-12-22T08:30:00Z"
+}
+```
+
+**Response `202 Accepted`** (lỗi tạm thời phía sau, hệ thống sẽ tự khôi phục)
+```json
+{ "transactionId": "0193...", "status": "PROCESSING" }
+```
+Client poll `GET /api/v1/transactions/{id}`.
+
+### 4.2 `POST /api/v1/topups`
+
+```json
+// Request
+{ "amount": { "amount": 500000, "currency": "VND" } }
+
+// 201 Created
+{
+  "transactionId": "0193...",
+  "status": "AWAITING_PAYMENT",
+  "checkoutUrl": "http://localhost:8090/checkout/sess_9f8e7d",
+  "expiresAt": "2026-12-22T08:45:00Z"
+}
+```
+
+### 4.3 `POST /api/v1/withdrawals`
+
+```json
+// Request
+{
+  "amount": { "amount": 1000000, "currency": "VND" },
+  "bankAccount": { "bankCode": "VCB", "accountNumber": "0123456789", "accountName": "NGUYEN VAN A" },
+  "pin": "123456"
+}
+
+// 202 Accepted
+{
+  "transactionId": "0193...",
+  "status": "FUNDS_HELD",
+  "amount": { "amount": 1000000, "currency": "VND" },
+  "fee":    { "amount": 3300,    "currency": "VND" },
+  "bankAccount": { "bankCode": "VCB", "accountNumberMasked": "******6789" }
+}
+```
+
+### 4.4 `GET /api/v1/wallets/me/statement?limit=2`
+
+```json
+{
+  "items": [
+    {
+      "entryId": "0193...",
+      "transactionReferenceId": "0193...",
+      "postingType": "TRANSFER",
+      "direction": "DEBIT",
+      "amount": { "amount": 150000, "currency": "VND" },
+      "balanceAfter": { "amount": 350000, "currency": "VND" },
+      "description": "Tra tien com trua",
+      "createdAt": "2026-12-22T08:30:00Z"
+    }
+  ],
+  "nextCursor": "MjAyNi0xMi0yMlQwODozMDowMFp8MDE5My4uLg=="
+}
+```
+
+### 4.5 `POST /internal/postings` (nội bộ)
+
+Caller gửi **lệnh nghiệp vụ**, không gửi bút toán. wallet-service tự suy ra tài khoản nào bị trừ, tài khoản nào được cộng theo [SDD §3.2](../03-design/service-design.md#32-posting-rules). Nếu caller được gửi thẳng bút toán, một bug hay một service bị chiếm quyền có thể gửi "trừ tài khoản hệ thống, cộng ví tôi", tức là tự in tiền.
+
+```json
+{
+  "referenceId": "0193f2a4-8d00-7f11-a1b2-c3d4e5f60718",
+  "postingType": "TRANSFER",
+  "ownerId": "<userId người gửi>",
+  "counterpartyOwnerId": "<userId người nhận>",
+  "amount": { "amount": 150000, "currency": "VND" },
+  "fee": { "amount": 0, "currency": "VND" },
+  "description": "Tra tien com trua"
+}
+```
+
+| Trường | Quy tắc |
+|---|---|
+| `referenceId` | Id giao dịch bên transaction-service. Cùng `(referenceId, postingType)` chỉ được ghi một lần |
+| `ownerId` | User của lệnh: người gửi (`TRANSFER`), người được cộng tiền nạp (`TOPUP_CREDIT`), người rút (`WITHDRAW_HOLD` bị giữ tiền, `WITHDRAW_RELEASE` được trả lại, `WITHDRAW_SETTLE` là chủ lần giữ tiền được kết thúc) |
+| `counterpartyOwnerId` | Bắt buộc với `TRANSFER`, cấm với các loại khác. Khác `ownerId` (BR-06) |
+| `fee` | Không bắt buộc, không gửi nghĩa là 0. Chỉ `WITHDRAW_*` được có phí khác 0. `WITHDRAW_RELEASE`/`WITHDRAW_SETTLE` phải gửi đúng `amount` và `fee` như lúc `WITHDRAW_HOLD` |
+| `postingType` | `TRANSFER`, `TOPUP_CREDIT`, `WITHDRAW_HOLD`, `WITHDRAW_RELEASE`, `WITHDRAW_SETTLE`. `REVERSAL` chưa nhận (M4-14): trả `400 VALIDATION_ERROR` |
+| `description` | Tối đa 255 ký tự |
+
+- `201 Created`: lần đầu ghi sổ thành công. `200 OK`: đã ghi trước đó (idempotent replay), body giống hệt. Gửi lại với `description` khác vẫn là cùng lệnh.
+
+  ```json
+  {
+    "ledgerTransactionId": "0193f2a4-9e10-7a01-8c2d-1b3e5f708192",
+    "referenceId": "0193f2a4-8d00-7f11-a1b2-c3d4e5f60718",
+    "postingType": "TRANSFER",
+    "amount": { "amount": 150000, "currency": "VND" },
+    "fee": { "amount": 0, "currency": "VND" },
+    "createdAt": "2026-12-23T08:30:00.123456Z",
+    "entries": [
+      { "lineNo": 1, "accountId": "<ví người gửi>", "direction": "DEBIT", "amount": { "amount": 150000, "currency": "VND" }, "balanceAfter": 350000 },
+      { "lineNo": 2, "accountId": "<ví người nhận>", "direction": "CREDIT", "amount": { "amount": 150000, "currency": "VND" }, "balanceAfter": 170000 }
+    ]
+  }
+  ```
+
+  Body là posting đã ghi (`PostingResult.transaction()`), không có `description`: đó là chữ của caller, caller đã có. `GET /internal/postings?referenceId=&postingType=` trả đúng body này, hoặc `404 RESOURCE_NOT_FOUND` nếu chưa ghi.
+- `400`: `VALIDATION_ERROR`, lệnh sai cấu trúc (kể cả `amount + fee` quá lớn), hoặc `WITHDRAW_RELEASE`/`WITHDRAW_SETTLE` khác ví, số tiền hay phí của `WITHDRAW_HOLD`.
+- `422`: `INSUFFICIENT_FUNDS`, `WALLET_LOCKED`, `SELF_TRANSFER_NOT_ALLOWED`, `IDEMPOTENCY_KEY_REUSED`. Không ghi bút toán nào, đừng gửi lại.
+- `422 WALLET_NOT_FOUND`: user có nhưng ví chưa được tạo xong (tạo bất đồng bộ, ≤ 5 giây, SDD §3.5). Không ghi gì. Khác các mã 422 ở trên, đây là trạng thái tạm thời: gửi lại **đúng** lệnh này sau vài giây. Với `TOPUP_CREDIT` thì bắt buộc gửi lại (BR-10).
+- `409`: `INVALID_STATE_TRANSITION`, kết thúc một lần rút chưa giữ tiền hoặc đã kết thúc theo hướng kia.
+- `503`: `DEPENDENCY_UNAVAILABLE`, ví đang bị khóa quá `lock_timeout`. Không ghi gì, gửi lại **đúng** lệnh này.
+
+### 4.6 Webhook `POST /api/v1/payments/webhooks/simulator`
+
+```http
+X-Signature: t=1766392200,v1=5257a869e7ecebeda32affa62cdca3fa51cad7e77a0e56ff536d0ce8e108d8bd
+Content-Type: application/json
+
+{ "eventId": "evt_123", "type": "payment.succeeded", "sessionId": "sess_9f8e7d",
+  "providerRef": "SIM-20261222-0001", "amount": 500000, "currency": "VND" }
+```
+`v1 = HMAC-SHA256(webhookSecret, "{t}.{rawBody}")`. Từ chối nếu `|now − t| > 300s`.
+
+---
+
+## 5. Versioning và tương thích
+
+- Thay đổi **không phá vỡ** (thêm trường optional, thêm endpoint) thì giữ `v1`.
+- Thay đổi **phá vỡ** (đổi tên/xóa trường, đổi nghĩa) thì tạo `v2`, chạy song song `v1` ít nhất một release.
+- Client phải **bỏ qua trường lạ** (tolerant reader).
