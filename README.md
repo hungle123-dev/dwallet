@@ -4,7 +4,7 @@ Ví điện tử VND xây bằng microservices: mở ví, nạp tiền, chuyển
 
 > Dự án học tập. Không xử lý tiền thật; cổng thanh toán và KYC đều là giả lập.
 
-**Trạng thái:** mới có user-service (tạo và xem hồ sơ) và wallet-service (xem số dư, ghi sổ chuyển tiền và nạp tiền). Ví chưa được mở tự động.
+**Trạng thái:** mới có api-gateway, user-service (tạo và xem hồ sơ) và wallet-service (xem số dư, ghi sổ chuyển tiền và nạp tiền). Ví chưa được mở tự động.
 
 ## Kiến trúc
 
@@ -44,27 +44,26 @@ Cần JDK 25 và Docker đang chạy (test dùng PostgreSQL thật trong contain
 ./mvnw verify        # Windows: mvnw.cmd verify
 ```
 
-## Chạy ở máy
+## Chạy cả hệ thống
 
 ```bash
-scripts/init-env.sh              # tạo .env với mật khẩu ngẫu nhiên, sửa cổng trong đó nếu bị trùng
-docker compose up -d --wait      # PostgreSQL và Keycloak
-
-set -a; source .env; set +a
-export WALLET_DB_URL=jdbc:postgresql://localhost:$POSTGRES_PORT/wallet_db WALLET_DB_USER=wallet_db
-export KEYCLOAK_ISSUER_URI=http://localhost:$KEYCLOAK_PORT/realms/dwallet
-export KEYCLOAK_JWKS_URI=$KEYCLOAK_ISSUER_URI/protocol/openid-connect/certs
+scripts/init-env.sh                                  # tạo .env với mật khẩu ngẫu nhiên, sửa cổng trong đó nếu bị trùng
 ./mvnw package -DskipTests
-java -jar wallet-service/target/wallet-service-0.1.0-SNAPSHOT.jar
+docker compose --profile apps up -d --build --wait
+scripts/smoke-test.sh                                # kiểm mọi thứ đã chạy đúng
 ```
 
-Ở terminal khác, gọi thử bằng token của user mẫu (`alice`, `bob`, `admin`):
+Gọi thử bằng token của user mẫu (`alice`, `bob`), đổi `8080` nếu đã sửa `GATEWAY_PORT`:
 
 ```bash
-curl -H "Authorization: Bearer $(scripts/get-token.sh alice)" http://localhost:8082/api/v1/wallets/me
+TOKEN=$(scripts/get-token.sh alice)
+curl -X POST -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/v1/users/me/onboarding
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/v1/users/me
 ```
 
-Kết quả là `404` vì alice chưa có ví. Trên Windows, chạy các lệnh này trong Git Bash.
+Trên Windows, chạy các lệnh này trong Git Bash. Dừng bằng `docker compose --profile apps down`, thêm `-v` để xóa cả dữ liệu.
+
+Muốn chạy một service trong IDE thì chỉ cần `docker compose up -d --wait` để có PostgreSQL và Keycloak. Các biến môi trường của service nằm ở [Deployment & Operations §3](docs/10-operations/deployment-and-operations.md#3-cấu-hình).
 
 ## Tài liệu
 

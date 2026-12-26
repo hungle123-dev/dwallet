@@ -10,7 +10,7 @@
 
 ## 1. Toàn dự án
 
-Đây là cấu trúc khi hoàn thành; hiện mới có `user-service/`, `wallet-service/`, `common/`, `docker/`, `scripts/` và `docs/`.
+Đây là cấu trúc khi hoàn thành; hiện mới có `api-gateway/`, `user-service/`, `wallet-service/`, `common/`, `docker/`, `scripts/` và `docs/`.
 
 ```
 dwallet/
@@ -73,7 +73,7 @@ wallet-service/src/main/
 | `infrastructure/adapter/messaging` | Gửi và nhận message Kafka |
 | `infrastructure/adapter/client` | Gọi sang service khác hoặc cổng thanh toán |
 
-Chỉ tạo thư mục khi có code để đặt vào. transaction-service và payment-service có thêm `client`; notification-service không có `web`. api-gateway không có nghiệp vụ nên chỉ gồm `config` và `filter`.
+Chỉ tạo thư mục khi có code để đặt vào. transaction-service và payment-service có thêm `client`; notification-service không có `web`. api-gateway không có nghiệp vụ nên chỉ có `config`; các route khai báo trong `application.yaml`.
 
 ---
 
