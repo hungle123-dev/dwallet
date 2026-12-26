@@ -28,6 +28,14 @@ spring:
             token-uri: ${KEYCLOAK_TOKEN_URI}
 server:
   port: 8083
+dwallet:
+  limits:
+    unverified:
+      per-transaction: 2000000
+      daily: 5000000
+    verified:
+      per-transaction: 50000000
+      daily: 100000000
 springdoc:
   paths-to-exclude: /internal/**
 management:

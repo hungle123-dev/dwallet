@@ -1,6 +1,7 @@
 package com.dwallet.transaction.application.domain.service;
 
 import com.dwallet.transaction.application.domain.model.Currency;
+import com.dwallet.transaction.application.domain.model.LimitPolicy;
 import com.dwallet.transaction.application.domain.model.Party;
 import com.dwallet.transaction.application.domain.model.PostingOutcome;
 import com.dwallet.transaction.application.domain.model.Transaction;
@@ -8,8 +9,10 @@ import com.dwallet.transaction.application.domain.model.TransactionStatus;
 import com.dwallet.transaction.application.domain.model.TransferCommand;
 import com.dwallet.transaction.application.exception.AmountTooSmallException;
 import com.dwallet.transaction.application.exception.IdempotencyKeyReusedException;
+import com.dwallet.transaction.application.exception.LimitExceededException;
 import com.dwallet.transaction.application.exception.RecipientNotFoundException;
 import com.dwallet.transaction.application.exception.SelfTransferException;
+import com.dwallet.transaction.application.port.LimitUsagePort;
 import com.dwallet.transaction.application.port.TransactionRepositoryPort;
 import com.dwallet.transaction.application.port.UserServicePort;
 import com.dwallet.transaction.application.port.WalletServicePort;
@@ -19,6 +22,7 @@ import org.mockito.ArgumentCaptor;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
@@ -28,6 +32,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -46,8 +52,13 @@ class TransferServiceTest {
 
     private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
 
-    private final TransferService service = new TransferService(
-            repository, users, wallets, new TransactionRecorder(repository, clock), clock);
+    private final LimitUsagePort limitUsage = mock(LimitUsagePort.class);
+
+    private final LimitPolicy limits = new LimitPolicy(
+            new LimitPolicy.Limit(2_000_000, 5_000_000), new LimitPolicy.Limit(50_000_000, 100_000_000));
+
+    private final TransferService service = new TransferService(repository, users, wallets,
+            new TransactionRecorder(repository, limitUsage, limits, clock), clock);
 
     private final UUID sender = UUID.randomUUID();
 
@@ -67,6 +78,7 @@ class TransferServiceTest {
             return Optional.of(stored);
         });
         when(repository.lock(any())).thenAnswer(invocation -> Optional.of(stored));
+        when(limitUsage.reserve(any(), any(), anyLong(), anyLong())).thenReturn(true);
     }
 
     @Test
@@ -176,6 +188,44 @@ class TransferServiceTest {
 
         verify(repository, org.mockito.Mockito.times(2)).create(captor.capture());
         assertEquals(captor.getAllValues().get(0).getRequestHash(), captor.getAllValues().get(1).getRequestHash());
+    }
+
+    @Test
+    void shouldReserveOnDayInVietnamAndReleaseWhenLedgerRejects() {
+        when(wallets.post(any())).thenReturn(PostingOutcome.rejected("INSUFFICIENT_FUNDS"));
+
+        service.transfer(command().build());
+
+        //2026-03-01T00:00Z is 07:00 of the same day in Vietnam
+        var day = LocalDate.of(2026, 3, 1);
+        verify(limitUsage).reserve(sender, day, 150_000, 5_000_000);
+        verify(limitUsage).release(sender, day, 150_000);
+    }
+
+    @Test
+    void shouldAllowMoreForVerifiedSender() {
+        when(wallets.post(any())).thenReturn(PostingOutcome.posted());
+        when(users.verifyPin(sender, "281947")).thenReturn(new Party(sender, "Alice N***", "VERIFIED"));
+
+        service.transfer(command().amount(50_000_000).build());
+
+        verify(limitUsage).reserve(eq(sender), any(), eq(50_000_000L), eq(100_000_000L));
+    }
+
+    @Test
+    void shouldRejectAmountOverLimitForOneTransfer() {
+        var command = command().amount(2_000_001).build();
+
+        assertThrows(LimitExceededException.class, () -> service.transfer(command));
+        verify(repository, never()).create(any());
+    }
+
+    @Test
+    void shouldNotPostWhenDailyLimitIsUsedUp() {
+        when(limitUsage.reserve(any(), any(), anyLong(), anyLong())).thenReturn(false);
+
+        assertThrows(LimitExceededException.class, () -> service.transfer(command().build()));
+        verify(wallets, never()).post(any());
     }
 
     private TransferCommand.TransferCommandBuilder command() {
