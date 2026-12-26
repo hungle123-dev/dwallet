@@ -11,6 +11,7 @@ Hệ thống cần đăng ký, đăng nhập, refresh token, phân quyền theo 
 - Client:
   - `dwallet-web` (public, Authorization Code + PKCE) cho người dùng
   - `transaction-service` (confidential, Client Credentials) cho lời gọi nội bộ
+  - `dwallet-dev` (public, lấy token bằng mật khẩu) chỉ để thử API ở máy dev
 - Realm role: `USER` (mặc định cho mọi user mới), `ADMIN`, `INTERNAL_SERVICE` (gán cho service account, bảo vệ `/internal/**`).
   - Dùng **role** chứ không dùng client scope `internal`: khai báo `clientScopes` trong file import realm sẽ *thay thế* toàn bộ scope mặc định (`roles`, `profile`, `email`...), làm token mất `realm_access`.
 - Issuer cố định `KC_HOSTNAME=http://localhost:8180`: token lấy từ host hay từ container đều có cùng `iss`. Service lấy khóa qua `jwk-set-uri` nội bộ (`http://keycloak:8080/...`) và vẫn kiểm `iss` bằng `issuer-uri`.
