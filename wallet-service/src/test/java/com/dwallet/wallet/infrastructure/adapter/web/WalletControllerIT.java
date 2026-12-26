@@ -69,7 +69,8 @@ class WalletControllerIT extends AbstractIT {
                 .when()
                 .get("/api/v1/wallets/me")
                 .then()
-                .statusCode(500);
+                .statusCode(503)
+                .body("code", equalTo("DEPENDENCY_UNAVAILABLE"));
     }
 
     @Test

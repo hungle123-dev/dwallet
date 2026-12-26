@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -51,12 +52,14 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return problem(FORBIDDEN, "ACCESS_DENIED", "You are not allowed to do this");
     }
 
-    //chờ khóa quá lâu mất kết nối database hoặc service khác không trả lời: bên gọi gửi lại đúng lệnh này, không sợ ghi hai lần
+    //chờ khóa quá lâu, mất kết nối database, hoặc Keycloak hay service khác không trả lời:
+    //bên gọi gửi lại đúng lệnh này, không sợ ghi hai lần
     @ExceptionHandler({
             TransientDataAccessException.class,
             DataAccessResourceFailureException.class,
             CannotCreateTransactionException.class,
-            ResourceAccessException.class
+            ResourceAccessException.class,
+            AuthenticationServiceException.class
     })
     public ProblemDetail handleUnavailable(Exception exception) {
         log.warn("Dependency is busy or unavailable: {}", exception.getMessage());
