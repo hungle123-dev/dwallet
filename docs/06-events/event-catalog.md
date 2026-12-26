@@ -21,7 +21,7 @@
 | Delivery | **At-least-once**. Consumer **bắt buộc idempotent** theo `eventId` |
 | Producer config | `acks=all`, `enable.idempotence=true`, `max.in.flight.requests.per.connection=5` |
 | Consumer config | `enable.auto.commit=false`, commit sau khi xử lý xong, `isolation.level=read_committed` |
-| Retry / DLT | Spring Kafka `@RetryableTopic`: 3 lần retry (1s, 10s, 60s), sau đó `<topic>.dlt` |
+| Retry / DLT | Database chưa sẵn sàng thì thử lại tới khi được. Lỗi khác thử lại 3 lần, cách nhau 1 giây, rồi vào `<topic>.dlt`; message sai khuôn vào thẳng DLT. Retry topic (không chặn partition) làm ở M3 |
 | Headers | `traceparent` khi có tracing (M5). Loại và phiên bản event đọc từ envelope |
 
 ---

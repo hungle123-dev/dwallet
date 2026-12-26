@@ -15,6 +15,12 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
+    consumer:
+      group-id: wallet-service
+      # Service khởi động sau khi event đã được gửi thì vẫn phải đọc được.
+      auto-offset-reset: earliest
 server:
   port: 8082
 springdoc:

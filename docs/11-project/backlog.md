@@ -7,7 +7,7 @@
 
 Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mục tiêu và điều kiện hoàn thành của từng milestone nằm ở [Roadmap](roadmap.md). Xong việc nào thì đánh dấu việc đó trong cùng Pull Request.
 
-**Việc tiếp theo:** wallet-service tự mở ví khi nhận `UserRegistered`.
+**Việc tiếp theo:** cập nhật hồ sơ ở user-service.
 
 ---
 
@@ -34,7 +34,7 @@ Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mụ
 
 - [x] Thêm Kafka vào Docker Compose
 - [x] Outbox trong `common`, user-service gửi `UserRegistered`
-- [ ] Inbox và DLT, wallet-service nhận `UserRegistered` và tự mở ví (FR-USR-01)
+- [x] Inbox và DLT, wallet-service nhận `UserRegistered` và tự mở ví (FR-USR-01)
 
 **user-service**
 

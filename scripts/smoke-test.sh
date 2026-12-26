@@ -35,9 +35,13 @@ expect '201|200' POST /api/v1/users/me/onboarding '"kycStatus":"NONE"' "$alice"
 expect 200 POST /api/v1/users/me/onboarding '"email":"alice@dwallet.local"' "$alice"
 expect 200 GET /api/v1/users/me '"phoneNumber":"+84900000001"' "$alice"
 
-# wallet-service trả lời, dù alice chưa có ví.
-expect '404|200' GET /api/v1/wallets/me '"' "$alice"
-expect '404|200' GET /api/v1/wallets/me/statement '"' "$alice"
+# Ví được mở qua Kafka, phải có trong 5 giây sau onboarding.
+for _ in {1..10}; do
+    [[ "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $alice" "$BASE_URL/api/v1/wallets/me")" == 200 ]] && break
+    sleep 0.5
+done
+expect 200 GET /api/v1/wallets/me '"status":"ACTIVE"' "$alice"
+expect 200 GET /api/v1/wallets/me/statement '"items"' "$alice"
 
 expect 404 POST /internal/postings '"code":"RESOURCE_NOT_FOUND"' "$service"
 

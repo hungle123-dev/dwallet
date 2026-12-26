@@ -133,9 +133,10 @@ Chờ khóa quá lâu, bị deadlock hoặc mất kết nối database thì tr�
 
 ### 3.5 Tạo ví
 
-- Luồng: onboarding ở user-service → event `UserRegistered` → wallet-service tạo ví VND, `ACTIVE`, số dư 0 → event `WalletCreated`.
-- Mỗi user có đúng một ví cho mỗi loại tiền, bảo vệ bằng ràng buộc duy nhất ở DB. Nhận event trùng thì không tạo ví thứ hai và không phát lại event.
+- Luồng: onboarding ở user-service → event `UserRegistered` → wallet-service tạo ví VND, `ACTIVE`, số dư 0.
+- Mỗi user có đúng một ví cho mỗi loại tiền, bảo vệ bằng ràng buộc duy nhất ở DB. Nhận event trùng thì không tạo ví thứ hai.
 - **Ghi sổ không bao giờ tự tạo ví.** Nếu không, tiền gửi nhầm id sẽ chui vào một ví không có chủ.
+- Chưa gửi `WalletCreated` vì chưa ai nhận.
 - Ví có sau tối đa 5 giây (FR-USR-01). Trong lúc chờ, xem ví trả `404 RESOURCE_NOT_FOUND`, còn ghi sổ trả `422 WALLET_NOT_FOUND`; bên gọi gửi lại sau vài giây.
 
 ### 3.6 Sao kê
@@ -441,6 +442,6 @@ sequenceDiagram
 
 **Gửi (outbox).** Service ghi event vào bảng `outbox` trong cùng transaction với dữ liệu nghiệp vụ. Một job chạy mỗi 500 ms đọc các event chưa gửi theo thứ tự ghi, gửi lên Kafka, chờ Kafka xác nhận rồi mới đánh dấu đã gửi. Nhiều instance thì mỗi lúc chỉ một instance gửi (advisory lock), để event của cùng một aggregate không bị đảo thứ tự. Gửi lỗi thì dừng lại, lần sau gửi tiếp từ đó. Event đã gửi được xóa sau 7 ngày.
 
-**Nhận (inbox).** Service xử lý event và ghi `eventId` vào bảng `processed_events` trong cùng một transaction. Gặp lại `eventId` đã có thì bỏ qua.
+**Nhận (inbox).** Service xử lý event và ghi `eventId` vào bảng `processed_events` trong cùng một transaction. Gặp lại `eventId` đã có thì bỏ qua. Xử lý lỗi vì database chưa sẵn sàng thì thử lại tới khi được, vì message không có lỗi; lỗi khác thử lại 3 lần rồi đưa vào DLT. Message sai khuôn vào thẳng DLT.
 
 Job có thể gửi xong rồi crash trước khi đánh dấu, nên event có thể bị gửi hai lần. Bên nhận đã chống trùng nên không sao ([ADR-0005](../07-adr/0005-transactional-outbox.md)).
