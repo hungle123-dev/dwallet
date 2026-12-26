@@ -58,6 +58,11 @@ public class TransactionRecorder {
         });
     }
 
+    @Transactional
+    public void postpone(UUID id) {
+        port.touch(id);
+    }
+
     //giao dịch đã kết thúc bởi request hay job khác thì giữ nguyên
     private Transaction finish(UUID id, Consumer<Transaction> change) {
         var transaction = port.lock(id).orElseThrow();

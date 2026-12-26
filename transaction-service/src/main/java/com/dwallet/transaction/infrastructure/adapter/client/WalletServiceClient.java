@@ -34,7 +34,7 @@ public class WalletServiceClient implements WalletServicePort {
     @Override
     public PostingOutcome post(Transaction transaction) {
         if (!circuitBreaker.tryAcquirePermission()) {
-            return PostingOutcome.unknown();
+            return PostingOutcome.notSent();
         }
         var start = System.nanoTime();
         var outcome = send(transaction);

@@ -56,7 +56,9 @@ public class RecoveryService implements RecoveryPort {
         switch (outcome.result()) {
             case POSTED -> recorder.complete(transaction.getId());
             case REJECTED -> recorder.fail(transaction.getId(), outcome.code());
-            case UNKNOWN -> log.info("Result of transaction {} is still unknown", transaction.getId());
+            //xếp xuống cuối hàng, để những giao dịch này không chiếm hết mỗi đợt
+            case UNKNOWN -> recorder.postpone(transaction.getId());
+            case NOT_SENT -> log.info("Ledger is unavailable, transaction {} waits", transaction.getId());
         }
     }
 

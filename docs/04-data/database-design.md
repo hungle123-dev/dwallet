@@ -156,17 +156,18 @@ CREATE TABLE transaction_status_history (
     from_status     VARCHAR(20),
     to_status       VARCHAR(20) NOT NULL,
     reason          VARCHAR(255),
-    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_at      TIMESTAMPTZ NOT NULL
 );
-CREATE INDEX idx_tx_history_tx ON transaction_status_history (transaction_id, created_at);
+CREATE INDEX idx_transaction_status_history ON transaction_status_history (transaction_id, created_at);
 
 CREATE TABLE limit_usage (
     user_id      UUID   NOT NULL,
     usage_date   DATE   NOT NULL,          -- theo Asia/Ho_Chi_Minh
-    used_amount  BIGINT NOT NULL DEFAULT 0 CHECK (used_amount >= 0),
+    used_amount  BIGINT NOT NULL CHECK (used_amount >= 0),
     PRIMARY KEY (user_id, usage_date)
 );
 
+-- M4
 CREATE TABLE admin_audit_log (
     id          UUID PRIMARY KEY,
     admin_id    UUID         NOT NULL,
@@ -198,6 +199,7 @@ CREATE TABLE users (
     updated_at    TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
 
+-- M4
 CREATE TABLE kyc_submissions (
     id                  UUID PRIMARY KEY,
     user_id             UUID        NOT NULL REFERENCES users(id),
@@ -289,7 +291,9 @@ CREATE TABLE notifications (
 
 ---
 
-## 7. Bảng dùng chung (có trong mọi service publish/consume event)
+## 7. Bảng cho event
+
+Service gửi event có `outbox` (hiện là user-service), service nhận có `processed_events` (hiện là wallet-service).
 
 ```sql
 CREATE TABLE outbox (
@@ -310,14 +314,6 @@ CREATE TABLE processed_events (
     consumer      VARCHAR(100) NOT NULL,
     processed_at  TIMESTAMPTZ  NOT NULL DEFAULT now(),
     PRIMARY KEY (event_id, consumer)
-);
-
--- ShedLock cho scheduled job khi chạy nhiều instance
-CREATE TABLE shedlock (
-    name       VARCHAR(64)  PRIMARY KEY,
-    lock_until TIMESTAMPTZ  NOT NULL,
-    locked_at  TIMESTAMPTZ  NOT NULL,
-    locked_by  VARCHAR(255) NOT NULL
 );
 ```
 

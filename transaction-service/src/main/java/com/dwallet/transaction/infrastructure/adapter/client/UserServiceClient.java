@@ -2,6 +2,7 @@ package com.dwallet.transaction.infrastructure.adapter.client;
 
 import com.dwallet.common.exception.ErrorType;
 import com.dwallet.transaction.application.domain.model.Party;
+import com.dwallet.transaction.application.domain.service.Backoff;
 import com.dwallet.transaction.application.exception.ServiceUnavailableException;
 import com.dwallet.transaction.application.exception.UserServiceRejectedException;
 import com.dwallet.transaction.application.port.UserServicePort;
@@ -39,7 +40,7 @@ public class UserServiceClient implements UserServicePort {
             try {
                 return lookUp(phoneNumber);
             } catch (ServiceUnavailableException e) {
-                //thử lại
+                Backoff.pause(attempt);
             }
         }
         return lookUp(phoneNumber);

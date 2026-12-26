@@ -21,9 +21,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
-import java.time.Duration;
 import java.util.HexFormat;
-import java.util.concurrent.ThreadLocalRandom;
 
 @Service
 @AllArgsConstructor
@@ -82,32 +80,29 @@ public class TransferService implements TransferWebPort {
         return switch (outcome.result()) {
             case POSTED -> recorder.complete(transaction.getId());
             case REJECTED -> recorder.fail(transaction.getId(), outcome.code());
-            case UNKNOWN -> transaction;
+            case UNKNOWN, NOT_SENT -> transaction;
         };
     }
 
     //gửi lại được vì sổ cái không ghi trùng
     private PostingOutcome sendPosting(Transaction transaction) {
         var outcome = walletPort.post(transaction);
-        for (int attempt = 1; attempt < POSTING_ATTEMPTS && outcome.result() == PostingOutcome.Result.UNKNOWN;
-             attempt++) {
-            pause(attempt);
+        var unanswered = outcome.result() == PostingOutcome.Result.UNKNOWN;
+        for (int attempt = 1; attempt < POSTING_ATTEMPTS && isUndecided(outcome); attempt++) {
+            Backoff.pause(attempt);
             outcome = walletPort.post(transaction);
             //lần trước có thể vẫn đang chờ và ghi sau đó, nên lời từ chối lúc này chưa kết luận được
-            if (outcome.result() == PostingOutcome.Result.REJECTED) {
+            if (unanswered && outcome.result() == PostingOutcome.Result.REJECTED) {
                 return PostingOutcome.unknown();
             }
+            unanswered = unanswered || outcome.result() == PostingOutcome.Result.UNKNOWN;
         }
         return outcome;
     }
 
-    //giãn cách tăng dần và lệch ngẫu nhiên, để các request không gửi lại cùng một lúc
-    private void pause(int attempt) {
-        try {
-            Thread.sleep(Duration.ofMillis(attempt * ThreadLocalRandom.current().nextLong(100, 200)));
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
+    private boolean isUndecided(PostingOutcome outcome) {
+        return outcome.result() == PostingOutcome.Result.UNKNOWN
+                || outcome.result() == PostingOutcome.Result.NOT_SENT;
     }
 
     private Transaction replay(Transaction transaction, String requestHash) {

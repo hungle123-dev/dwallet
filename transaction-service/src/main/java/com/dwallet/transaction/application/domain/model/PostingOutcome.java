@@ -15,7 +15,10 @@ public record PostingOutcome(Result result, String code) {
         REJECTED,
 
         //không biết đã ghi hay chưa
-        UNKNOWN
+        UNKNOWN,
+
+        //chưa gửi đi: circuit breaker đang chặn
+        NOT_SENT
 
     }
 
@@ -25,6 +28,10 @@ public record PostingOutcome(Result result, String code) {
 
     public static PostingOutcome rejected(String code) {
         return new PostingOutcome(Result.REJECTED, code);
+    }
+
+    public static PostingOutcome notSent() {
+        return new PostingOutcome(Result.NOT_SENT, null);
     }
 
     public static PostingOutcome unknown() {

@@ -32,13 +32,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/transferDTO'
+                $ref: '#/components/schemas/transactionDTO'
         '202':
           description: Accepted, the result is not known yet
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/transferDTO'
+                $ref: '#/components/schemas/transactionDTO'
         '400':
           description: Bad request
         '401':
@@ -151,13 +151,14 @@ components:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/transferDTO'
+            $ref: '#/components/schemas/transactionDTO'
         nextCursor:
           type: string
-          description: Absent on the last page
+          description: Missing or null on the last page
+          nullable: true
     transactionDetailDTO:
       allOf:
-        - $ref: '#/components/schemas/transferDTO'
+        - $ref: '#/components/schemas/transactionDTO'
         - type: object
           required:
             - history
@@ -200,8 +201,10 @@ components:
           pattern: '^[^\x00]*$'
         pin:
           type: string
+          # để toString() của DTO che đi
+          format: password
           pattern: '^[0-9]{6}$'
-    transferDTO:
+    transactionDTO:
       type: object
       required:
         - transactionId

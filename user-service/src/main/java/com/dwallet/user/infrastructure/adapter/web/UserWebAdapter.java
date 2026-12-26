@@ -9,7 +9,6 @@ import com.dwallet.user.application.domain.model.NewUser;
 import com.dwallet.user.application.domain.model.OnboardingResult;
 import com.dwallet.user.application.domain.model.ProfileUpdate;
 import com.dwallet.user.application.domain.model.User;
-import com.dwallet.user.application.domain.model.UserSummary;
 import com.dwallet.user.application.port.UserWebPort;
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Component;

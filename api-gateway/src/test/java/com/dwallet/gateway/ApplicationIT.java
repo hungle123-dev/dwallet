@@ -38,6 +38,8 @@ class ApplicationIT {
 
     private static HttpServer walletService;
 
+    private static HttpServer transactionService;
+
     @LocalServerPort
     private int port;
 
@@ -48,19 +50,21 @@ class ApplicationIT {
     static void startServices() throws IOException {
         userService = startService("user-service");
         walletService = startService("wallet-service");
+        transactionService = startService("transaction-service");
     }
 
     @AfterAll
     static void stopServices() {
         userService.stop(0);
         walletService.stop(0);
+        transactionService.stop(0);
     }
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
         registry.add("USER_SERVICE_URL", () -> urlOf(userService));
         registry.add("WALLET_SERVICE_URL", () -> urlOf(walletService));
-        registry.add("TRANSACTION_SERVICE_URL", () -> urlOf(walletService));
+        registry.add("TRANSACTION_SERVICE_URL", () -> urlOf(transactionService));
         registry.add("KEYCLOAK_ISSUER_URI", () -> "http://localhost/realms/test");
         registry.add("KEYCLOAK_JWKS_URI", () -> "http://localhost/realms/test/certs");
     }
@@ -81,7 +85,9 @@ class ApplicationIT {
     @ParameterizedTest
     @CsvSource({
             "/api/v1/users/me, user-service",
-            "/api/v1/wallets/me, wallet-service"
+            "/api/v1/wallets/me, wallet-service",
+            "/api/v1/transfers, transaction-service",
+            "/api/v1/transactions, transaction-service"
     })
     void shouldForwardRequestWithToken(String path, String service) {
         givenToken("USER")

@@ -10,7 +10,7 @@ import java.time.Duration;
 
 //service kia lỗi liên tục thì tạm ngừng gọi, để request không phải xếp hàng chờ hết giờ
 @Configuration
-public class CircuitBreakerConfiguration {
+public class ResilienceConfig {
 
     @Bean
     public CircuitBreaker userCircuitBreaker() {

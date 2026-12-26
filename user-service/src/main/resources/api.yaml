@@ -213,9 +213,11 @@ components:
       properties:
         pin:
           type: string
+          format: password
           pattern: '^[0-9]{6}$'
         currentPin:
           type: string
+          format: password
           pattern: '^[0-9]{6}$'
     pinVerificationDTO:
       type: object
@@ -224,6 +226,7 @@ components:
       properties:
         pin:
           type: string
+          format: password
           pattern: '^[0-9]{6}$'
     recipientDTO:
       type: object

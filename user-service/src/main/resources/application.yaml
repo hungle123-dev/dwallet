@@ -8,7 +8,7 @@ spring:
     username: ${USER_DB_USER}
     password: ${USER_DB_PASSWORD}
     hikari:
-      # Bên gọi chỉ chờ 3 giây: kết nối và mỗi khóa chờ tối đa 1 giây rồi báo lỗi để gửi lại.
+      # Bên gọi chỉ chờ 2 giây: kết nối và mỗi khóa chờ tối đa 1 giây rồi báo lỗi để gửi lại.
       connection-timeout: 1000
       connection-init-sql: SET lock_timeout = '1s'
   jpa:

@@ -20,7 +20,7 @@
 | Message key | `aggregateId` (ví dụ `transactionId`, `userId`), đảm bảo **thứ tự** theo aggregate |
 | Delivery | **At-least-once**. Consumer **bắt buộc idempotent** theo `eventId` |
 | Producer config | `acks=all`, `enable.idempotence=true`, `max.in.flight.requests.per.connection=5` |
-| Consumer config | `enable.auto.commit=false`, commit sau khi xử lý xong, `isolation.level=read_committed` |
+| Consumer config | `enable.auto.commit=false`, commit sau khi xử lý xong |
 | Retry / DLT | Database chưa sẵn sàng thì thử lại tới khi được. Lỗi khác thử lại 3 lần, cách nhau 1 giây, rồi vào `<topic>.dlt`; message sai khuôn vào thẳng DLT. Retry topic (không chặn partition) làm ở M3 |
 | Headers | `traceparent` khi có tracing (M5). Loại và phiên bản event đọc từ envelope |
 
@@ -56,6 +56,8 @@ public record EventEnvelope<T>(
 ---
 
 ## 3. Danh sách topic
+
+> Hiện mới có `user.events.v1` (chỉ `UserRegistered`) và `.dlt` của nó. Các topic và event còn lại là thiết kế cho milestone sau.
 
 | Topic | Producer | Consumers | Key | Partitions | Retention |
 |---|---|---|---|---|---|

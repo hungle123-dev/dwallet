@@ -44,7 +44,7 @@ import static org.mockito.Mockito.when;
 
 class TransferServiceTest {
 
-    private static final Instant NOW = Instant.parse("2026-03-01T00:00:00Z");
+    private static final Instant NOW = Instant.parse("2026-03-01T17:30:00Z");
 
     private final TransactionRepositoryPort repository = mock(TransactionRepositoryPort.class);
 
@@ -199,8 +199,8 @@ class TransferServiceTest {
 
         service.transfer(command().build());
 
-        //2026-03-01T00:00Z is 07:00 of the same day in Vietnam
-        var day = LocalDate.of(2026, 3, 1);
+        //2026-03-01T17:30Z is already the next day in Vietnam
+        var day = LocalDate.of(2026, 3, 2);
         verify(limitUsage).reserve(sender, day, 150_000, 5_000_000);
         verify(limitUsage).release(sender, day, 150_000);
     }
@@ -249,6 +249,16 @@ class TransferServiceTest {
         var result = service.transfer(command().build());
 
         assertEquals(TransactionStatus.PROCESSING, result.getStatus());
+    }
+
+    @Test
+    void shouldTrustRejectionWhenEarlierAttemptWasNeverSent() {
+        when(wallets.post(any()))
+                .thenReturn(PostingOutcome.notSent(), PostingOutcome.rejected("INSUFFICIENT_FUNDS"));
+
+        var result = service.transfer(command().build());
+
+        assertEquals(TransactionStatus.FAILED, result.getStatus());
     }
 
     @Test

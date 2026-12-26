@@ -109,7 +109,7 @@ Service kiểm cả `aud` của token, để token cấp cho ứng dụng khác 
 | **R**epudiation | Admin đảo giao dịch không rõ lý do | `admin_audit_log` bắt buộc có `reason` |
 | **I**nformation disclosure | Dò SĐT để lấy tên người dùng | Tên đã che + rate limit |
 | **I**nformation disclosure | Xem giao dịch của người khác (BOLA) | Kiểm tra sở hữu, trả 404 |
-| **D**enial of service | Spam API chuyển tiền | Rate limit, bulkhead, circuit breaker |
+| **D**enial of service | Spam API chuyển tiền | Rate limit (M5), circuit breaker |
 | **D**enial of service | Brute-force PIN | Khóa sau 5 lần |
 | **E**levation of privilege | User gọi API admin | RBAC tại gateway **và** service |
 

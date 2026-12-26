@@ -47,6 +47,14 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
     List<TransactionEntity> findVisibleTo(UUID userId, Set<TransactionType> types, Set<TransactionStatus> statuses,
                                           Instant from, Instant to, Instant beforeTime, UUID beforeId, Limit limit);
 
+    @Modifying
+    @Query("""
+            update TransactionEntity t set t.updatedAt = :now
+            where t.id = :id
+                and t.status = com.dwallet.transaction.application.domain.model.TransactionStatus.PROCESSING
+            """)
+    void touch(UUID id, Instant now);
+
     //không ghi gì nếu Idempotency-Key đã được dùng, kể cả bởi request đang chạy cùng lúc
     @Modifying
     @Query(nativeQuery = true, value = """

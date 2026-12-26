@@ -1,5 +1,6 @@
 package com.dwallet.transaction.infrastructure.adapter.web;
 
+import com.dwallet.common.time.VietnamDays;
 import com.dwallet.transaction.application.domain.model.TransactionPosition;
 import com.dwallet.transaction.application.domain.model.TransactionQuery;
 import com.dwallet.transaction.application.domain.model.TransactionStatus;
@@ -8,7 +9,6 @@ import com.dwallet.transaction.application.exception.InvalidTransactionQueryExce
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.Base64;
 import java.util.EnumSet;
@@ -19,16 +19,9 @@ import static java.nio.charset.StandardCharsets.US_ASCII;
 //đổi tham số của API thành điều kiện đọc danh sách giao dịch
 public final class TransactionQueryMapper {
 
-    //ngày người dùng chọn là ngày theo giờ Việt Nam
-    private static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
-
-    private static final LocalDate FIRST_DAY = LocalDate.of(2000, 1, 1);
-
-    private static final LocalDate LAST_DAY = LocalDate.of(9999, 1, 1);
-
     //trang đầu bắt đầu từ sau mọi giao dịch
     private static final TransactionPosition NEWEST =
-            new TransactionPosition(LAST_DAY.atStartOfDay(ZONE).toInstant(), new UUID(-1, -1));
+            new TransactionPosition(VietnamDays.endOf(null), new UUID(-1, -1));
 
     private TransactionQueryMapper() {
     }
@@ -43,8 +36,8 @@ public final class TransactionQueryMapper {
                 type == null ? EnumSet.allOf(TransactionType.class) : EnumSet.of(TransactionType.valueOf(type)),
                 status == null ? EnumSet.allOf(TransactionStatus.class)
                         : EnumSet.of(TransactionStatus.valueOf(status)),
-                startOfDay(from == null ? FIRST_DAY : from),
-                startOfDay(to == null || to.isAfter(LAST_DAY) ? LAST_DAY : to.plusDays(1)),
+                VietnamDays.startOf(from),
+                VietnamDays.endOf(to),
                 cursor == null ? NEWEST : decode(cursor),
                 limit);
     }
@@ -66,12 +59,6 @@ public final class TransactionQueryMapper {
         } catch (IllegalArgumentException | DateTimeParseException e) {
             throw new InvalidTransactionQueryException("cursor is not valid");
         }
-    }
-
-    private static Instant startOfDay(LocalDate day) {
-        //ngày quá xa thì database không lưu được, nên kéo về trong khoảng
-        var date = day.isBefore(FIRST_DAY) ? FIRST_DAY : day.isAfter(LAST_DAY) ? LAST_DAY : day;
-        return date.atStartOfDay(ZONE).toInstant();
     }
 
 }

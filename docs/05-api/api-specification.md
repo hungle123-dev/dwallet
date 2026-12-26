@@ -6,9 +6,9 @@
 | **Phiên bản tài liệu** | 0.1 (Draft) |
 | **Cập nhật** | 2026-12-26 |
 | **Base URL (local)** | `http://localhost:8080` (api-gateway) |
-| **Đặc tả máy đọc được** | Mỗi service sinh OpenAPI 3 tại `/v3/api-docs`. Gateway gom lại tại `/swagger-ui.html` |
+| **Đặc tả máy đọc được** | Mỗi service sinh OpenAPI 3 tại `/v3/api-docs`. Gateway gom lại tại `/swagger-ui.html` (M5) |
 
-> Tài liệu này là **hợp đồng API ở mức thiết kế**. Khi code, đặc tả chính thức là file `api.yaml` của từng service; interface và DTO được sinh từ đó. CI sẽ kiểm tra breaking change bằng `openapi-diff`.
+> Tài liệu này là **hợp đồng API ở mức thiết kế**. Khi code, đặc tả chính thức là file `api.yaml` của từng service; interface và DTO được sinh từ đó. Kế hoạch: CI kiểm tra breaking change bằng `openapi-diff`.
 
 ---
 
@@ -22,9 +22,9 @@
 | Thời gian | ISO-8601 UTC: `2026-12-22T08:30:00Z` |
 | ID | UUID dạng chuỗi |
 | Idempotency | `Idempotency-Key: <UUID>` **bắt buộc** với mọi `POST` tạo giao dịch |
-| Tracing | Client có thể gửi `X-Request-Id`. Gateway sinh nếu thiếu, và response luôn trả lại header này |
+| Tracing (M5) | Client có thể gửi `X-Request-Id`. Gateway sinh nếu thiếu, và response luôn trả lại header này |
 | Phân trang | Cursor: `?limit=20&cursor=<opaque>` → `{ "items": [...], "nextCursor": "..." \| null }` |
-| Rate limit | Response có `X-RateLimit-Remaining`. Vượt giới hạn trả `429` kèm `Retry-After` |
+| Rate limit (M5) | Response có `X-RateLimit-Remaining`. Vượt giới hạn trả `429` kèm `Retry-After` |
 
 ---
 
@@ -48,6 +48,12 @@
 | GET | `/api/v1/wallets/me` | Số dư và trạng thái ví | USER | FR-WAL-01 |
 | GET | `/api/v1/wallets/me/statement?from=&to=&limit=&cursor=` | Sao kê | USER | FR-WAL-02 |
 
+`PATCH /api/v1/users/me` nhận `fullName` (không trống, tối đa 100 ký tự) và `dateOfBirth` (`YYYY-MM-DD`, trong quá khứ, từ năm 1900). Trường không gửi được giữ nguyên. Gửi trường khác, kể cả `email` hay `phoneNumber`, trả `400`.
+
+`PUT /api/v1/users/me/pin` nhận `pin` (6 chữ số) và `currentPin`, bắt buộc nếu đã có PIN; trả `204`. `POST /internal/users/{id}/pin/verify` nhận `pin`, trả `{ id, maskedName, kycStatus }`. Mỗi lần sai đều bị đếm, nên không tự gửi lại.
+
+`GET /api/v1/users/lookup?phone=` (dấu `+` viết là `%2B`) trả `{ maskedName }`, không có ai thì `404`. `GET /internal/users?phone=` trả `{ id, maskedName, kycStatus }`. Tên đã che giữ từ đầu và từ cuối, che các từ giữa: `Nguyễn V*** A`; tên chỉ có hai từ thì che từ sau.
+
 ### 2.3 Transactions (`transaction-service`)
 
 | Method | Path | Mô tả | Role | FR |
@@ -57,6 +63,8 @@
 | POST | `/api/v1/withdrawals` | Tạo yêu cầu rút | USER | FR-WDR-01 |
 | GET | `/api/v1/transactions?type=&status=&from=&to=&limit=&cursor=` | Danh sách giao dịch của tôi | USER | FR-TXN-01 |
 | GET | `/api/v1/transactions/{id}` | Chi tiết và lịch sử trạng thái | USER | FR-TXN-02 |
+
+`GET /api/v1/transactions` trả `{ items, nextCursor }`, mới nhất trước; `from`, `to` là ngày theo giờ Việt Nam, `limit` mặc định 20, tối đa 100. Gồm giao dịch mình gửi và giao dịch đã `COMPLETED` mà mình nhận, phân biệt bằng `direction` (`IN`/`OUT`). `GET /api/v1/transactions/{id}` thêm `failureCode` và `history`; không được xem thì trả `404`.
 
 ### 2.4 Payments (`payment-service`)
 
@@ -79,27 +87,10 @@ Tất cả yêu cầu role `ADMIN` và được ghi audit (FR-ADM-03).
 
 | Method | Path | Service | Gọi bởi |
 |---|---|---|---|
-| GET | `/internal/users/{id}` | user | transaction |
 | GET | `/internal/users?phone=` | user | transaction |
 | POST | `/internal/users/{id}/pin/verify` | user | transaction |
 | POST | `/internal/postings` | wallet | transaction |
 | POST | `/internal/payments` | payment | transaction |
-
----
-
-`GET /api/v1/transactions` trả `{ items, nextCursor }`, mới nhất trước; `from`, `to` là ngày theo giờ Việt Nam, `limit` mặc định 20, tối đa 100. Gồm giao dịch mình gửi và giao dịch đã `COMPLETED` mà mình nhận, phân biệt bằng `direction` (`IN`/`OUT`). `GET /api/v1/transactions/{id}` thêm `failureCode` và `history`; không được xem thì trả `404`.
-
----
-
-`PATCH /api/v1/users/me` nhận `fullName` (không trống, tối đa 100 ký tự) và `dateOfBirth` (`YYYY-MM-DD`, trong quá khứ, từ năm 1900). Trường không gửi được giữ nguyên. Gửi trường khác, kể cả `email` hay `phoneNumber`, trả `400`.
-
----
-
-`PUT /api/v1/users/me/pin` nhận `pin` (6 chữ số) và `currentPin`, bắt buộc nếu đã có PIN; trả `204`. `POST /internal/users/{id}/pin/verify` nhận `pin`, trả `{ id, maskedName, kycStatus }`. Mỗi lần sai đều bị đếm, nên không tự gửi lại.
-
----
-
-`GET /api/v1/users/lookup?phone=` (dấu `+` viết là `%2B`) trả `{ maskedName }`, không có ai thì `404`. `GET /internal/users?phone=` trả `{ id, maskedName, kycStatus }`. Tên đã che giữ từ đầu và từ cuối, che các từ giữa: `Nguyễn V*** A`; tên chỉ có hai từ thì che từ sau.
 
 ---
 
@@ -123,7 +114,7 @@ Content-Type: application/problem+json
 }
 ```
 
-Hiện các service chưa trả `type`, `instance`, `traceId` và `errors`.
+Hiện các service chưa trả `type`, `traceId` và `errors`.
 
 ### 3.1 Bảng mã HTTP
 
@@ -148,7 +139,7 @@ Hiện các service chưa trả `type`, `instance`, `traceId` và `errors`.
 |---|---|---|
 | `UNAUTHENTICATED` | 401 | Thiếu token, hoặc token sai hay hết hạn |
 | `ACCESS_DENIED` | 403 | Token đúng nhưng không có role cần thiết |
-| `VALIDATION_ERROR` | 400 | Dữ liệu không hợp lệ (chi tiết nằm trong `errors[]`) |
+| `VALIDATION_ERROR` | 400 | Dữ liệu không hợp lệ (chi tiết nằm trong `detail`) |
 | `IDEMPOTENCY_KEY_MISSING` | 400 | Thiếu header `Idempotency-Key` |
 | `IDEMPOTENCY_KEY_REUSED` | 422 | Cùng key nhưng payload khác |
 | `AMOUNT_TOO_SMALL` | 422 | Dưới 1.000 ₫ (BR-02) |
@@ -208,6 +199,7 @@ Content-Type: application/json
 {
   "transactionId": "0193f2a4-8d00-7f11-a1b2-c3d4e5f60718",
   "type": "TRANSFER",
+  "direction": "OUT",
   "status": "COMPLETED",
   "amount": { "amount": 150000, "currency": "VND" },
   "fee": { "amount": 0, "currency": "VND" },
@@ -303,7 +295,6 @@ Caller gửi **lệnh nghiệp vụ**, không gửi bút toán. wallet-service t
   "ownerId": "<userId người gửi>",
   "counterpartyOwnerId": "<userId người nhận>",
   "amount": { "amount": 150000, "currency": "VND" },
-  "fee": { "amount": 0, "currency": "VND" },
   "description": "Tra tien com trua"
 }
 ```
@@ -326,7 +317,6 @@ Caller gửi **lệnh nghiệp vụ**, không gửi bút toán. wallet-service t
     "referenceId": "0193f2a4-8d00-7f11-a1b2-c3d4e5f60718",
     "postingType": "TRANSFER",
     "amount": { "amount": 150000, "currency": "VND" },
-    "fee": { "amount": 0, "currency": "VND" },
     "createdAt": "2026-12-23T08:30:00.123456Z",
     "entries": [
       { "lineNo": 1, "accountId": "<ví người gửi>", "direction": "DEBIT", "amount": { "amount": 150000, "currency": "VND" }, "balanceAfter": 350000 },

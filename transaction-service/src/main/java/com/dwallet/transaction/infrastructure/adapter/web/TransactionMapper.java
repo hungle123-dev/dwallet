@@ -4,7 +4,7 @@ import com.dwallet.transaction.api.model.CounterpartyDTO;
 import com.dwallet.transaction.api.model.MoneyDTO;
 import com.dwallet.transaction.api.model.StatusChangeDTO;
 import com.dwallet.transaction.api.model.TransactionDetailDTO;
-import com.dwallet.transaction.api.model.TransferDTO;
+import com.dwallet.transaction.api.model.TransactionDTO;
 import com.dwallet.transaction.application.domain.model.Currency;
 import com.dwallet.transaction.application.domain.model.Direction;
 import com.dwallet.transaction.application.domain.model.StatusChange;
@@ -23,9 +23,9 @@ public final class TransactionMapper {
     private TransactionMapper() {
     }
 
-    public static TransferDTO toDTO(Transaction transaction, UUID viewerId) {
+    public static TransactionDTO toDTO(Transaction transaction, UUID viewerId) {
         var direction = transaction.directionFor(viewerId);
-        return new TransferDTO()
+        return new TransactionDTO()
                 .transactionId(transaction.getId())
                 .type(transaction.getType().name())
                 .direction(direction.name())

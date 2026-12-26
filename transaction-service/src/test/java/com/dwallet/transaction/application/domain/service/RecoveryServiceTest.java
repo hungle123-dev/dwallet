@@ -15,6 +15,7 @@ import java.util.UUID;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 class RecoveryServiceTest {
@@ -48,6 +49,8 @@ class RecoveryServiceTest {
         //one broken transaction does not stop the others
         verify(recorder).complete(posted.getId());
         verify(recorder).fail(rejected.getId(), "WALLET_LOCKED");
+        verify(recorder).postpone(unknown.getId());
+        verifyNoMoreInteractions(recorder);
     }
 
     @Test
