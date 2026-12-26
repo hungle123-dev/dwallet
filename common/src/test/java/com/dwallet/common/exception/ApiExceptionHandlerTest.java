@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.ResourceAccessException;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -39,10 +40,22 @@ class ApiExceptionHandlerTest {
             "INVALID, BAD_REQUEST",
             "REJECTED, UNPROCESSABLE_CONTENT",
             "NOT_FOUND, NOT_FOUND",
-            "CONFLICT, CONFLICT"
+            "CONFLICT, CONFLICT",
+            "LOCKED, LOCKED"
     })
     void shouldReturnCodeOfBusinessException(ErrorType type, HttpStatus status) {
         assertProblem(new BusinessException(type, "SOME_CODE", "message") { }, status, "SOME_CODE");
+    }
+
+    @Test
+    void shouldReturnExtraPropertiesOfBusinessException() {
+        var exception = new BusinessException(ErrorType.REJECTED, "SOME_CODE", "message",
+                Map.of("remainingAttempts", 2)) { };
+        var mvc = MockMvcTester.of(List.of(new FailingController(exception)),
+                builder -> builder.setControllerAdvice(new ApiExceptionHandler()).build());
+
+        assertThat(mvc.get().uri("/").exchange())
+                .bodyJson().extractingPath("$.remainingAttempts").isEqualTo(2);
     }
 
     @Test

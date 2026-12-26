@@ -91,6 +91,10 @@ Tất cả yêu cầu role `ADMIN` và được ghi audit (FR-ADM-03).
 
 ---
 
+`PUT /api/v1/users/me/pin` nhận `pin` (6 chữ số) và `currentPin`, bắt buộc nếu đã có PIN; trả `204`. `POST /internal/users/{id}/pin/verify` nhận `pin`, trả `{ id, maskedName, kycStatus }`. Mỗi lần sai đều bị đếm, nên không tự gửi lại.
+
+---
+
 ## 3. Xử lý lỗi
 
 Theo **RFC 9457 Problem Details**, bổ sung trường `code` (mã nghiệp vụ ổn định, client dựa vào mã này để xử lý) và `traceId`.

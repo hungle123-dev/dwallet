@@ -5,6 +5,7 @@ info:
   description: User profiles
 tags:
   - name: users
+  - name: internal-users
 paths:
   /api/v1/users/me:
     get:
@@ -80,8 +81,106 @@ paths:
           description: Phone number or email belongs to another user
         '503':
           description: Database is unavailable, send the same request again
+  /api/v1/users/me/pin:
+    put:
+      operationId: changeMyPin
+      description: Sets the transaction PIN, or changes it when the current one is given
+      tags:
+        - users
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/pinChangeDTO'
+      responses:
+        '204':
+          description: PIN is set
+        '400':
+          description: Bad request
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Not allowed for this role
+        '404':
+          description: Profile has not been created yet
+        '422':
+          description: PIN is too easy to guess, or the current PIN is wrong
+        '423':
+          description: PIN is locked
+  /internal/users/{id}/pin/verify:
+    post:
+      operationId: verifyPin
+      description: Checks the PIN of a user. Wrong attempts are counted, so do not send the same request again
+      tags:
+        - internal-users
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/pinVerificationDTO'
+      responses:
+        '200':
+          description: PIN is correct
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/userSummaryDTO'
+        '400':
+          description: Bad request
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Not allowed for this role
+        '404':
+          description: Profile has not been created yet
+        '422':
+          description: PIN is wrong or has not been set
+        '423':
+          description: PIN is locked
 components:
   schemas:
+    pinChangeDTO:
+      type: object
+      required:
+        - pin
+      properties:
+        pin:
+          type: string
+          pattern: '^[0-9]{6}$'
+        currentPin:
+          type: string
+          pattern: '^[0-9]{6}$'
+    pinVerificationDTO:
+      type: object
+      required:
+        - pin
+      properties:
+        pin:
+          type: string
+          pattern: '^[0-9]{6}$'
+    userSummaryDTO:
+      type: object
+      required:
+        - id
+        - maskedName
+        - kycStatus
+      properties:
+        id:
+          type: string
+          format: uuid
+        maskedName:
+          type: string
+        kycStatus:
+          type: string
     profileUpdateDTO:
       type: object
       properties:
