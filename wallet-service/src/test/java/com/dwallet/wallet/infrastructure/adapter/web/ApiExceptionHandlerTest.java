@@ -1,0 +1,63 @@
+package com.dwallet.wallet.infrastructure.adapter.web;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.dao.CannotAcquireLockException;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class ApiExceptionHandlerTest {
+
+    static List<Exception> shouldAskToTryAgainWhenDatabaseIsUnavailable() {
+        return List.of(
+                new CannotAcquireLockException("secret"),
+                new DataAccessResourceFailureException("secret"),
+                new CannotCreateTransactionException("secret"));
+    }
+
+    @ParameterizedTest
+    @MethodSource
+    void shouldAskToTryAgainWhenDatabaseIsUnavailable(Exception exception) {
+        assertProblem(exception, HttpStatus.SERVICE_UNAVAILABLE, "DEPENDENCY_UNAVAILABLE");
+    }
+
+    @Test
+    void shouldHideDetailsOfUnexpectedError() {
+        assertProblem(new IllegalStateException("secret"), HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR");
+    }
+
+    private void assertProblem(Exception exception, HttpStatus status, String code) {
+        //given endpoint that fails
+        var mvc = MockMvcTester.of(List.of(new FailingController(exception)),
+                builder -> builder.setControllerAdvice(new ApiExceptionHandler()).build());
+
+        //when it is called
+        var result = mvc.get().uri("/").exchange();
+
+        //then caller gets the code but no internal details
+        assertThat(result).hasStatus(status);
+        assertThat(result).bodyJson().extractingPath("$.code").isEqualTo(code);
+        assertThat(result).bodyText().doesNotContain("secret");
+    }
+
+    @RestController
+    record FailingController(Exception exception) {
+
+        @GetMapping("/")
+        ProblemDetail fail() throws Exception {
+            throw exception;
+        }
+
+    }
+
+}

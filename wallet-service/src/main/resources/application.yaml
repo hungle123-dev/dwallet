@@ -1,0 +1,41 @@
+spring:
+  application:
+    name: wallet-service
+  datasource:
+    url: ${WALLET_DB_URL}
+    username: ${WALLET_DB_USER}
+    password: ${WALLET_DB_PASSWORD}
+    hikari:
+      # Bên gọi chỉ chờ 3 giây: kết nối và mỗi khóa ví chờ tối đa 1 giây rồi báo lỗi để gửi lại.
+      connection-timeout: 1000
+      connection-init-sql: SET lock_timeout = '1s'
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  jackson:
+    deserialization:
+      # Mặc định Jackson đọc 1000.5 thành 1000.
+      accept-float-as-int: false
+      fail-on-unknown-properties: true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI}
+          jwk-set-uri: ${KEYCLOAK_JWKS_URI}
+          audiences: dwallet-api
+server:
+  port: 8082
+springdoc:
+  paths-to-exclude: /internal/**
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      group:
+        readiness:
+          include: readinessState,db

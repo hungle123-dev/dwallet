@@ -1,0 +1,173 @@
+openapi: 3.0.0
+info:
+  version: 1.0.0
+  title: Wallet API
+  description: Wallets, balances and the double-entry ledger
+tags:
+  - name: wallets
+  - name: postings
+paths:
+  /api/v1/wallets/me:
+    get:
+      operationId: getMyWallet
+      description: Returns the wallet of the signed-in user
+      tags:
+        - wallets
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/walletDTO'
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Not allowed for this role
+        '404':
+          description: Wallet has not been created yet
+  /internal/postings:
+    post:
+      operationId: postPosting
+      description: Records a money movement in the ledger. Sending the same request again returns the original result
+      tags:
+        - postings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/postingRequestDTO'
+      responses:
+        '201':
+          description: Recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/postingDTO'
+        '200':
+          description: Already recorded by an earlier identical request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/postingDTO'
+        '400':
+          description: Bad request
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Not allowed for this role
+        '422':
+          description: Rejected by a business rule, nothing was recorded
+        '503':
+          description: Wallet is busy or database is unavailable, send the same request again
+components:
+  schemas:
+    walletDTO:
+      type: object
+      required:
+        - id
+        - status
+        - balance
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+        balance:
+          $ref: '#/components/schemas/moneyDTO'
+    postingRequestDTO:
+      type: object
+      required:
+        - referenceId
+        - postingType
+        - ownerId
+        - amount
+      properties:
+        referenceId:
+          type: string
+          format: uuid
+        postingType:
+          type: string
+          enum:
+            - TRANSFER
+            - TOPUP_CREDIT
+        ownerId:
+          description: Sender of a TRANSFER, receiver of a TOPUP_CREDIT
+          type: string
+          format: uuid
+        counterpartyOwnerId:
+          description: Receiver of a TRANSFER, not allowed for other types
+          type: string
+          format: uuid
+        amount:
+          $ref: '#/components/schemas/moneyDTO'
+        description:
+          type: string
+          maxLength: 255
+          # PostgreSQL does not store the NUL character
+          pattern: '^[^\x00]*$'
+    postingDTO:
+      type: object
+      required:
+        - ledgerTransactionId
+        - referenceId
+        - postingType
+        - amount
+        - createdAt
+        - entries
+      properties:
+        ledgerTransactionId:
+          type: string
+          format: uuid
+        referenceId:
+          type: string
+          format: uuid
+        postingType:
+          type: string
+        amount:
+          $ref: '#/components/schemas/moneyDTO'
+        createdAt:
+          type: string
+          format: date-time
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/entryDTO'
+    entryDTO:
+      type: object
+      required:
+        - lineNo
+        - accountId
+        - direction
+        - amount
+        - balanceAfter
+      properties:
+        lineNo:
+          type: integer
+        accountId:
+          type: string
+          format: uuid
+        direction:
+          type: string
+        amount:
+          $ref: '#/components/schemas/moneyDTO'
+        balanceAfter:
+          type: integer
+          format: int64
+    moneyDTO:
+      type: object
+      required:
+        - amount
+        - currency
+      properties:
+        amount:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 1000000000000000
+        currency:
+          type: string
+          enum:
+            - VND
