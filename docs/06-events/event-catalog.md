@@ -22,7 +22,7 @@
 | Producer config | `acks=all`, `enable.idempotence=true`, `max.in.flight.requests.per.connection=5` |
 | Consumer config | `enable.auto.commit=false`, commit sau khi xử lý xong, `isolation.level=read_committed` |
 | Retry / DLT | Spring Kafka `@RetryableTopic`: 3 lần retry (1s, 10s, 60s), sau đó `<topic>.dlt` |
-| Headers | `traceparent`, `eventType`, `eventVersion`, `producer` |
+| Headers | `traceparent` khi có tracing (M5). Loại và phiên bản event đọc từ envelope |
 
 ---
 
@@ -75,7 +75,7 @@ public record EventEnvelope<T>(
 
 | eventType | Khi nào | Payload |
 |---|---|---|
-| `UserRegistered` | Onboarding thành công | `{ userId, email, phoneNumber, fullName }` |
+| `UserRegistered` | Onboarding thành công | `{ userId }` |
 | `KycStatusChanged` | KYC được duyệt hoặc từ chối | `{ userId, email, oldStatus, newStatus, reason }` |
 
 ### 4.2 `wallet.events.v1`

@@ -11,7 +11,7 @@
 
     <artifactId>common</artifactId>
     <name>common</name>
-    <description>Error handling and security shared by all services</description>
+    <description>Error handling, security and events shared by all services</description>
 
     <dependencies>
         <!-- spring -->
@@ -26,6 +26,18 @@
         <dependency>
             <groupId>org.springframework</groupId>
             <artifactId>spring-tx</artifactId>
+        </dependency>
+
+        <!-- event: chỉ service gửi hoặc nhận event mới khai thêm Kafka và database -->
+        <dependency>
+            <groupId>org.springframework.kafka</groupId>
+            <artifactId>spring-kafka</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-jdbc</artifactId>
+            <optional>true</optional>
         </dependency>
 
         <!-- util -->

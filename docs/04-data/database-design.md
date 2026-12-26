@@ -297,17 +297,17 @@ CREATE TABLE notifications (
 
 ```sql
 CREATE TABLE outbox (
-    id            UUID PRIMARY KEY,           -- = eventId
+    id             UUID         PRIMARY KEY,   -- = eventId
+    seq            BIGINT       GENERATED ALWAYS AS IDENTITY,  -- thứ tự gửi
     aggregate_type VARCHAR(50)  NOT NULL,
-    aggregate_id  UUID          NOT NULL,     -- = Kafka key
-    topic         VARCHAR(100)  NOT NULL,
-    event_type    VARCHAR(100)  NOT NULL,
-    payload       JSONB         NOT NULL,
-    headers       JSONB         NOT NULL DEFAULT '{}',   -- traceparent...
-    created_at    TIMESTAMPTZ   NOT NULL DEFAULT now(),
-    published_at  TIMESTAMPTZ
+    aggregate_id   UUID         NOT NULL,      -- = Kafka key
+    topic          VARCHAR(100) NOT NULL,
+    event_type     VARCHAR(100) NOT NULL,
+    payload        JSONB        NOT NULL,      -- cả envelope (Event Catalog §2)
+    created_at     TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    published_at   TIMESTAMPTZ
 );
-CREATE INDEX idx_outbox_unpublished ON outbox (created_at) WHERE published_at IS NULL;
+CREATE INDEX idx_outbox_unpublished ON outbox (seq) WHERE published_at IS NULL;
 
 CREATE TABLE processed_events (
     event_id      UUID         NOT NULL,

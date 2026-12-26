@@ -10,7 +10,7 @@ Vấn đề **dual-write**: service cần cập nhật DB **và** publish event 
 
 ## Quyết định
 - Ghi event vào bảng `outbox` **trong cùng DB transaction** với dữ liệu nghiệp vụ.
-- **Polling relay** (`@Scheduled`, 500ms) đọc `outbox` bằng `FOR UPDATE SKIP LOCKED`, publish lên Kafka, rồi đánh dấu `published_at`.
+- **Polling relay** (`@Scheduled`, 500ms) đọc `outbox` theo thứ tự ghi, publish lên Kafka, rồi đánh dấu `published_at`. Mỗi lúc chỉ một instance gửi (advisory lock của PostgreSQL), để event của cùng một aggregate không bị đảo thứ tự.
 - Đảm bảo **at-least-once**. Consumer khử trùng bằng `processed_events` (inbox).
 
 ## Các phương án đã cân nhắc

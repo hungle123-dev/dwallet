@@ -3,6 +3,7 @@ package com.dwallet.user.application.domain.service;
 import com.dwallet.user.application.domain.model.NewUser;
 import com.dwallet.user.application.domain.model.User;
 import com.dwallet.user.application.exception.NotOnboardedException;
+import com.dwallet.user.application.port.UserEventPort;
 import com.dwallet.user.application.port.UserRepositoryPort;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -14,13 +15,17 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class UserServiceTest {
 
     private final UserRepositoryPort port = mock(UserRepositoryPort.class);
 
-    private final UserService service = new UserService(port);
+    private final UserEventPort eventPort = mock(UserEventPort.class);
+
+    private final UserService service = new UserService(port, eventPort);
 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
@@ -37,6 +42,9 @@ class UserServiceTest {
         //then profile is returned
         assertEquals(user, result.user());
         assertEquals(created, result.created());
+
+        //and only a new profile is announced
+        verify(eventPort, times(created ? 1 : 0)).userRegistered(newUser.id());
     }
 
     @Test

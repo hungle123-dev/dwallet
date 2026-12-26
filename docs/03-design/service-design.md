@@ -439,7 +439,7 @@ sequenceDiagram
 
 ## 9. Gửi và nhận event
 
-**Gửi (outbox).** Service ghi event vào bảng `outbox` trong cùng transaction với dữ liệu nghiệp vụ. Một job chạy mỗi 500 ms đọc các event chưa gửi, gửi lên Kafka rồi đánh dấu đã gửi. Nhiều instance chạy job cùng lúc thì mỗi instance lấy một phần khác nhau (`FOR UPDATE SKIP LOCKED`). Event đã gửi được xóa sau 7 ngày.
+**Gửi (outbox).** Service ghi event vào bảng `outbox` trong cùng transaction với dữ liệu nghiệp vụ. Một job chạy mỗi 500 ms đọc các event chưa gửi theo thứ tự ghi, gửi lên Kafka, chờ Kafka xác nhận rồi mới đánh dấu đã gửi. Nhiều instance thì mỗi lúc chỉ một instance gửi (advisory lock), để event của cùng một aggregate không bị đảo thứ tự. Gửi lỗi thì dừng lại, lần sau gửi tiếp từ đó. Event đã gửi được xóa sau 7 ngày.
 
 **Nhận (inbox).** Service xử lý event và ghi `eventId` vào bảng `processed_events` trong cùng một transaction. Gặp lại `eventId` đã có thì bỏ qua.
 
