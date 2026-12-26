@@ -73,6 +73,14 @@ if (( $(balance "$alice") != alice_before - 150000 || $(balance "$bob") != bob_b
 fi
 echo "OK      150000 moved from alice to bob exactly once"
 
+# Cùng giao dịch đó ở hai phía: danh sách, chi tiết và sao kê.
+id="$(sed -E 's/.*"transactionId":"([^"]+)".*/\1/' "$BODY")"
+expect 200 GET '/api/v1/transactions?limit=1' "\"transactionId\":\"$id\",\"type\":\"TRANSFER\",\"direction\":\"OUT\"" "$alice"
+expect 200 GET '/api/v1/transactions?limit=1' "\"transactionId\":\"$id\",\"type\":\"TRANSFER\",\"direction\":\"IN\"" "$bob"
+expect 200 GET "/api/v1/transactions/$id" '"history"' "$bob"
+expect 200 GET '/api/v1/wallets/me/statement?limit=1' "\"transactionReferenceId\":\"$id\"" "$alice"
+expect 200 GET '/api/v1/wallets/me/statement?limit=1' "\"transactionReferenceId\":\"$id\"" "$bob"
+
 expect 404 POST /internal/postings '"code":"RESOURCE_NOT_FOUND"' "$service"
 
 docker compose --profile apps stop user-service &>/dev/null

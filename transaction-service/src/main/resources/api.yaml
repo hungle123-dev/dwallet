@@ -2,9 +2,10 @@ openapi: 3.0.0
 info:
   version: 1.0.0
   title: Transaction API
-  description: Transfers between users
+  description: Transfers between users and their history
 tags:
   - name: transfers
+  - name: transactions
 paths:
   /api/v1/transfers:
     post:
@@ -52,8 +53,134 @@ paths:
           description: PIN is locked
         '503':
           description: A service is unavailable, send the same request again
+  /api/v1/transactions:
+    get:
+      operationId: listTransactions
+      description: Returns the transactions the signed-in user sent, and the completed ones they received, newest first
+      tags:
+        - transactions
+      parameters:
+        - name: type
+          in: query
+          schema:
+            $ref: '#/components/schemas/transactionTypeDTO'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/transactionStatusDTO'
+        - name: from
+          in: query
+          description: First day to include, Vietnam time
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          description: Last day to include, Vietnam time
+          schema:
+            type: string
+            format: date
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+        - name: cursor
+          in: query
+          description: nextCursor of the previous page
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/transactionPageDTO'
+        '400':
+          description: Bad request
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Not allowed for this role
+  /api/v1/transactions/{id}:
+    get:
+      operationId: getTransaction
+      description: Returns one transaction with its status history
+      tags:
+        - transactions
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/transactionDetailDTO'
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Not allowed for this role
+        '404':
+          description: No such transaction for this user
 components:
   schemas:
+    transactionTypeDTO:
+      type: string
+      enum:
+        - TRANSFER
+    transactionStatusDTO:
+      type: string
+      enum:
+        - PROCESSING
+        - COMPLETED
+        - FAILED
+    transactionPageDTO:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/transferDTO'
+        nextCursor:
+          type: string
+          description: Absent on the last page
+    transactionDetailDTO:
+      allOf:
+        - $ref: '#/components/schemas/transferDTO'
+        - type: object
+          required:
+            - history
+          properties:
+            failureCode:
+              type: string
+            history:
+              type: array
+              items:
+                $ref: '#/components/schemas/statusChangeDTO'
+    statusChangeDTO:
+      type: object
+      required:
+        - status
+        - at
+      properties:
+        status:
+          type: string
+        reason:
+          type: string
+        at:
+          type: string
+          format: date-time
     transferRequestDTO:
       type: object
       required:
@@ -79,6 +206,7 @@ components:
       required:
         - transactionId
         - type
+        - direction
         - status
         - amount
         - fee
@@ -90,6 +218,9 @@ components:
           format: uuid
         type:
           type: string
+        direction:
+          type: string
+          description: IN or OUT, seen from the signed-in user
         status:
           type: string
         amount:

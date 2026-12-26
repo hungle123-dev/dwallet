@@ -1,6 +1,8 @@
 package com.dwallet.transaction.application.port;
 
+import com.dwallet.transaction.application.domain.model.StatusChange;
 import com.dwallet.transaction.application.domain.model.Transaction;
+import com.dwallet.transaction.application.domain.model.TransactionQuery;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -19,6 +21,14 @@ public interface TransactionRepositoryPort {
      * Khóa dòng giao dịch cho tới khi transaction của database kết thúc.
      */
     Optional<Transaction> lock(UUID id);
+
+    Optional<Transaction> read(UUID id);
+
+    //cũ nhất trước
+    List<StatusChange> readHistory(UUID transactionId);
+
+    //giao dịch user đã gửi, và giao dịch đã hoàn tất mà user nhận; mới nhất trước
+    List<Transaction> findVisibleTo(UUID userId, TransactionQuery query);
 
     //cũ nhất trước
     List<Transaction> findProcessingBefore(Instant updatedBefore, int limit);

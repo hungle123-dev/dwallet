@@ -87,6 +87,10 @@ Tất cả yêu cầu role `ADMIN` và được ghi audit (FR-ADM-03).
 
 ---
 
+`GET /api/v1/transactions` trả `{ items, nextCursor }`, mới nhất trước; `from`, `to` là ngày theo giờ Việt Nam, `limit` mặc định 20, tối đa 100. Gồm giao dịch mình gửi và giao dịch đã `COMPLETED` mà mình nhận, phân biệt bằng `direction` (`IN`/`OUT`). `GET /api/v1/transactions/{id}` thêm `failureCode` và `history`; không được xem thì trả `404`.
+
+---
+
 `PATCH /api/v1/users/me` nhận `fullName` (không trống, tối đa 100 ký tự) và `dateOfBirth` (`YYYY-MM-DD`, trong quá khứ, từ năm 1900). Trường không gửi được giữ nguyên. Gửi trường khác, kể cả `email` hay `phoneNumber`, trả `400`.
 
 ---

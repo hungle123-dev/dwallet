@@ -52,6 +52,16 @@ public class Transaction {
         return createdAt.atZone(LIMIT_ZONE).toLocalDate();
     }
 
+    //người nhận chỉ thấy giao dịch khi tiền đã tới ví
+    public boolean isVisibleTo(UUID viewerId) {
+        return userId.equals(viewerId)
+                || counterpartyUserId.equals(viewerId) && status == TransactionStatus.COMPLETED;
+    }
+
+    public Direction directionFor(UUID viewerId) {
+        return userId.equals(viewerId) ? Direction.OUT : Direction.IN;
+    }
+
     public void complete(Instant now) {
         moveTo(TransactionStatus.COMPLETED);
         completedAt = now;

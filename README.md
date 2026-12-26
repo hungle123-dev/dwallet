@@ -4,7 +4,7 @@ Ví điện tử VND xây bằng microservices: mở ví, nạp tiền, chuyển
 
 > Dự án học tập. Không xử lý tiền thật; cổng thanh toán và KYC đều là giả lập.
 
-**Trạng thái:** mới có api-gateway, user-service (tạo và xem hồ sơ) và wallet-service (xem số dư, ghi sổ chuyển tiền và nạp tiền). Ví chưa được mở tự động.
+**Trạng thái:** đã chuyển được tiền giữa hai người dùng: onboarding, mở ví tự động, PIN, chuyển tiền, sao kê và lịch sử giao dịch. Chưa có email thông báo, nạp, rút và KYC ([backlog](docs/11-project/backlog.md)).
 
 ## Kiến trúc
 

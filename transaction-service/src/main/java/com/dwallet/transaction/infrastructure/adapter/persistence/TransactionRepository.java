@@ -1,6 +1,7 @@
 package com.dwallet.transaction.infrastructure.adapter.persistence;
 
 import com.dwallet.transaction.application.domain.model.TransactionStatus;
+import com.dwallet.transaction.application.domain.model.TransactionType;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -10,6 +11,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -32,6 +34,18 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
                 and t.status <> com.dwallet.transaction.application.domain.model.TransactionStatus.PROCESSING
             """)
     void removeIdempotencyKeys(Instant createdBefore);
+
+    @Query("""
+            select t from TransactionEntity t
+            where (t.userId = :userId or t.counterpartyUserId = :userId
+                    and t.status = com.dwallet.transaction.application.domain.model.TransactionStatus.COMPLETED)
+                and t.type in :types and t.status in :statuses
+                and t.createdAt >= :from and t.createdAt < :to
+                and (t.createdAt < :beforeTime or t.createdAt = :beforeTime and t.id < :beforeId)
+            order by t.createdAt desc, t.id desc
+            """)
+    List<TransactionEntity> findVisibleTo(UUID userId, Set<TransactionType> types, Set<TransactionStatus> statuses,
+                                          Instant from, Instant to, Instant beforeTime, UUID beforeId, Limit limit);
 
     //không ghi gì nếu Idempotency-Key đã được dùng, kể cả bởi request đang chạy cùng lúc
     @Modifying

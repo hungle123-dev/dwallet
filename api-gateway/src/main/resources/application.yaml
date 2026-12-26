@@ -24,6 +24,6 @@ spring:
             - id: transaction-service
               uri: ${TRANSACTION_SERVICE_URL}
               predicates:
-                - Path=/api/v1/transfers/**
+                - Path=/api/v1/transfers/**,/api/v1/transactions/**
 server:
   port: 8080
