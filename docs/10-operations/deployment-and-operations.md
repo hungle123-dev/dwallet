@@ -21,11 +21,11 @@
 | Container | Image | Port (host) | Ghi chú |
 |---|---|---|---|
 | postgres | `postgres:17-alpine` | 5432 | Init script tạo 5 DB + 5 user |
-| kafka | `apache/kafka` (KRaft) | 9092 | 1 broker cho local |
-| kafka-ui | `kafbat/kafka-ui` | 8989 | Xem topic, DLT |
-| redis | `redis:7-alpine` | 6379 | |
+| kafka | `apache/kafka` (KRaft) | 9092 | Từ M2. 1 broker cho local |
+| kafka-ui | `kafbat/kafka-ui` | 8989 | Từ M2. Xem topic, DLT |
+| redis | `redis:7-alpine` | 6379 | Từ M5 |
 | keycloak | `quay.io/keycloak/keycloak` | 8180 | `--import-realm` |
-| mailpit | `axllent/mailpit` | 8025 (UI), 1025 (SMTP) | |
+| mailpit | `axllent/mailpit` | 8025 (UI), 1025 (SMTP) | Từ M3 |
 | otel-collector | `otel/opentelemetry-collector-contrib` | 4317/4318 | Từ M5 |
 | prometheus | `prom/prometheus` | 9090 | Từ M5 |
 | tempo | `grafana/tempo` | 3200 | Từ M5 |

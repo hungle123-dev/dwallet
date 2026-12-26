@@ -7,19 +7,20 @@
 
 Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mục tiêu và điều kiện hoàn thành của từng milestone nằm ở [Roadmap](roadmap.md). Xong việc nào thì đánh dấu việc đó trong cùng Pull Request.
 
-**Việc tiếp theo:** Docker Compose của M1.
+**Việc tiếp theo:** Docker Compose và Keycloak của M1.
 
 ---
 
 ## M1: Skeleton
 
-- [ ] Docker Compose: PostgreSQL (mỗi service một database và user), Kafka, Redis, Keycloak, Mailpit; kèm `.env.example`
+- [x] CI: build và test mỗi Pull Request, quét secret
+- [ ] Docker Compose: PostgreSQL (mỗi service một database và user) và Keycloak; kèm `.env.example`
 - [ ] Keycloak realm import sẵn: client, role `USER`, `ADMIN`, `INTERNAL_SERVICE`, user mẫu (FR-AUTH-01..03)
 - [ ] Chạy wallet-service với token Keycloak thật
-- [ ] CI: build và test mỗi Pull Request, quét secret
 - [ ] Module `common`: chuyển phần xử lý lỗi và kiểm token từ wallet-service sang
 - [ ] user-service: tạo hồ sơ (onboarding) và xem hồ sơ `GET /api/v1/users/me` (FR-USR-01, FR-USR-02)
 - [ ] api-gateway: định tuyến, kiểm token, chặn `/internal/**`
+- [ ] Chạy cả hệ thống trong Docker Compose, có smoke test
 
 ## M2: Ledger, ví và chuyển tiền
 
@@ -32,6 +33,7 @@ Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mụ
 
 **Gửi và nhận event**
 
+- [ ] Thêm Kafka vào Docker Compose
 - [ ] Outbox và inbox trong `common`, message lỗi vào DLT
 - [ ] user-service gửi `UserRegistered`, wallet-service nhận và tự mở ví (FR-USR-01)
 
@@ -53,6 +55,7 @@ Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mụ
 ## M3: Thông báo
 
 - [ ] transaction-service gửi `TransactionCompleted`, `TransactionFailed`
+- [ ] Thêm Mailpit vào Docker Compose
 - [ ] notification-service gửi email, không gửi trùng (FR-TRF-05)
 - [ ] Retry topic và script gửi lại message từ DLT
 
@@ -74,7 +77,7 @@ Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mụ
 
 - [ ] Tracing xuyên REST và Kafka
 - [ ] Metric, dashboard và cảnh báo
-- [ ] Giới hạn tần suất ở gateway
+- [ ] Gateway: giới hạn tần suất (thêm Redis), `X-Request-Id`, CORS, gom Swagger
 - [ ] Che dữ liệu nhạy cảm trong log
 - [ ] Tách user database chạy migration và user của ứng dụng
 - [ ] Bộ test bảo mật, chạy 2 instance wallet-service

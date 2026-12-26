@@ -31,7 +31,7 @@ gantt
 | Milestone | Mục tiêu | Deliverables | Exit criteria |
 |---|---|---|---|
 | **M0: Thiết kế** | Có bộ tài liệu đủ để bắt tay vào code | `docs/` (SRS, SAD, SDD, DB, API, Events, ADR, Security, Test, Ops) | Đã self-review tài liệu, ADR ở trạng thái Accepted |
-| **M1: Skeleton** | Khung chạy được end-to-end | Maven multi-module, 6 service "hello", module `common`, Docker Compose, Keycloak realm, gateway route + JWT, CI build/test | `docker compose up` xong gọi được `GET /api/v1/users/me` với token thật |
+| **M1: Skeleton** | Khung chạy được end-to-end | CI, Docker Compose với PostgreSQL và Keycloak, module `common`, user-service (tạo và xem hồ sơ), api-gateway | `docker compose up` xong gọi được `GET /api/v1/users/me` qua gateway với token thật |
 | **M2: Ledger, ví & P2P** | Lõi tiền tệ đúng đắn, ví tạo đúng luồng thật | user-service (onboarding, PIN, lookup), wallet-service (ledger, posting, sao kê), Outbox/Inbox + DLT, `UserRegistered` → tạo ví, transaction-service (P2P, idempotency, hạn mức) | TC-LED-01..07, 11, TC-CON-01..03, TC-TRX-01..04, 09, TC-SEC-01..03, TC-MSG-01..04 pass. Ví `ACTIVE` ≤ 5 giây sau onboarding. Coverage logic nghiệp vụ ≥ 80% |
 | **M3: Thông báo** | Event giao dịch và thông báo | Event `TransactionCompleted`/`Failed`, notification-service + Mailpit, retry topic, replay DLT | Email gửi đúng, không trùng. E2E onboarding → chuyển tiền → 2 email |
 | **M4: Nạp/Rút** | Saga với hệ thống ngoài | payment-simulator, payment-service (webhook HMAC, payout), saga topup/withdraw, expiry, recovery job, reconciliation, KYC, chức năng admin | TC-LED-08..10, TC-CON-05, TC-TRX-05..08, TC-SEC-04, E2E #1–3 pass |
@@ -44,7 +44,7 @@ gantt
 
 | Milestone | Yêu cầu trong SRS |
 |---|---|
-| M1 | FR-AUTH-01..03 |
+| M1 | FR-AUTH-01..03; phần tạo và xem hồ sơ của FR-USR-01, 02 |
 | M2 | FR-USR-01, 02, 03, 05; FR-WAL-01, 02; FR-TRF-01..04; FR-TXN-01, 02 |
 | M3 | FR-TRF-05 |
 | M4 | FR-USR-04; FR-WAL-03; FR-TOP-01..04; FR-WDR-01..04; FR-ADM-01..03; FR-REC-01..03 |
