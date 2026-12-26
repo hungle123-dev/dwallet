@@ -12,6 +12,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.client.ResourceAccessException;
 
 import java.util.List;
 
@@ -19,16 +20,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class ApiExceptionHandlerTest {
 
-    static List<Exception> shouldAskToTryAgainWhenDatabaseIsUnavailable() {
+    static List<Exception> shouldAskToTryAgainWhenDependencyIsUnavailable() {
         return List.of(
                 new CannotAcquireLockException("secret"),
                 new DataAccessResourceFailureException("secret"),
-                new CannotCreateTransactionException("secret"));
+                new CannotCreateTransactionException("secret"),
+                new ResourceAccessException("secret"));
     }
 
     @ParameterizedTest
     @MethodSource
-    void shouldAskToTryAgainWhenDatabaseIsUnavailable(Exception exception) {
+    void shouldAskToTryAgainWhenDependencyIsUnavailable(Exception exception) {
         assertProblem(exception, HttpStatus.SERVICE_UNAVAILABLE, "DEPENDENCY_UNAVAILABLE");
     }
 
