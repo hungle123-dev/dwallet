@@ -53,6 +53,8 @@ docker compose --profile apps up -d --build --wait
 scripts/smoke-test.sh                                # kiểm mọi thứ đã chạy đúng
 ```
 
+Smoke test chuyển 150.000 đ từ `alice` sang `bob` và đặt PIN của `alice` là `281947`. Muốn thêm tiền vào ví: `scripts/topup.sh alice 500000`.
+
 Gọi thử bằng token của user mẫu (`alice`, `bob`), đổi `8080` nếu đã sửa `GATEWAY_PORT`:
 
 ```bash

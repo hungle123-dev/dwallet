@@ -1,0 +1,20 @@
+package com.dwallet.transaction;
+
+import io.swagger.v3.oas.annotations.OpenAPIDefinition;
+import io.swagger.v3.oas.annotations.info.Info;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import static org.springframework.boot.SpringApplication.run;
+
+@SpringBootApplication(scanBasePackages = {
+        "com.dwallet.transaction",
+        "com.dwallet.common.exception",
+        "com.dwallet.common.security"
+})
+@OpenAPIDefinition(info = @Info(title = "Transaction API", version = "1.0.0"))
+public class Application {
+
+    public static void main(String[] args) {
+        run(Application.class, args);
+    }
+
+}

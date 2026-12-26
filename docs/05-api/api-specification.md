@@ -214,11 +214,14 @@ Content-Type: application/json
 }
 ```
 
-**Response `202 Accepted`** (lỗi tạm thời phía sau, hệ thống sẽ tự khôi phục)
-```json
-{ "transactionId": "0193...", "status": "PROCESSING" }
-```
-Client poll `GET /api/v1/transactions/{id}`.
+**Response `202 Accepted`**: chưa biết sổ cái đã ghi hay chưa. Body giống `200`, với `status: PROCESSING` và chưa có `completedAt`. Gửi lại cùng `Idempotency-Key` để hỏi trạng thái.
+
+**Lỗi**
+| Trường hợp | Trả về |
+|---|---|
+| Chưa tới lúc tạo giao dịch (sai PIN, người nhận không tồn tại...) | Mã tương ứng ở §3.2, chưa có giao dịch nào; sửa rồi gửi lại với cùng key được |
+| Sổ cái từ chối (không đủ số dư, ví khóa, ví chưa mở) | `422` kèm `transactionId`. Gửi lại cùng key vẫn nhận đúng lỗi này; muốn thử lại thì dùng key mới |
+| user-service chưa trả lời được | `503`, chưa có giao dịch nào |
 
 ### 4.2 `POST /api/v1/topups`
 

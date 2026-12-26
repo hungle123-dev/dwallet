@@ -40,7 +40,11 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             case NOT_FOUND -> NOT_FOUND;
             case CONFLICT -> CONFLICT;
             case LOCKED -> LOCKED;
+            case UNAVAILABLE -> SERVICE_UNAVAILABLE;
         };
+        if (status == SERVICE_UNAVAILABLE) {
+            log.warn("Dependency is unavailable: {}", String.valueOf(exception.getCause()));
+        }
         var problem = problem(status, exception.getCode(), exception.getMessage());
         exception.getProperties().forEach(problem::setProperty);
         return problem;

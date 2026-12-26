@@ -60,6 +60,7 @@ class ApplicationIT {
     static void properties(DynamicPropertyRegistry registry) {
         registry.add("USER_SERVICE_URL", () -> urlOf(userService));
         registry.add("WALLET_SERVICE_URL", () -> urlOf(walletService));
+        registry.add("TRANSACTION_SERVICE_URL", () -> urlOf(walletService));
         registry.add("KEYCLOAK_ISSUER_URI", () -> "http://localhost/realms/test");
         registry.add("KEYCLOAK_JWKS_URI", () -> "http://localhost/realms/test/certs");
     }

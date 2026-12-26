@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Kiểm cả hệ thống đang chạy trong Docker Compose, đi qua gateway bằng token thật của alice.
+# Kiểm cả hệ thống đang chạy trong Docker Compose, đi qua gateway bằng token thật của alice và bob.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -13,11 +13,12 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# expect <các status chấp nhận, cách nhau bằng dấu |> <method> <path> <đoạn phải có trong body> [token]
+# expect <các status chấp nhận, cách nhau bằng dấu |> <method> <path> <đoạn phải có trong body> [token] [json] [header]
 expect() {
-    local expected="$1" method="$2" path="$3" fragment="$4" token="${5:-}" status
-    status="$(curl -s -o "$BODY" -w '%{http_code}' -X "$method" ${token:+-H "Authorization: Bearer $token"} "$BASE_URL$path")"
-    if [[ "|$expected|" != *"|$status|"* ]] || ! grep -qF "$fragment" "$BODY"; then
+    local expected="$1" method="$2" path="$3" fragment="$4" token="${5:-}" json="${6:-}" header="${7:-}" status
+    status="$(curl -s -o "$BODY" -w '%{http_code}' -X "$method" ${token:+-H "Authorization: Bearer $token"} \
+        ${json:+-H 'Content-Type: application/json' -d "$json"} ${header:+-H "$header"} "$BASE_URL$path")"
+    if [[ "|$expected|" != *"|$status|"* ]] || { [[ -n "$fragment" ]] && ! grep -qF "$fragment" "$BODY"; }; then
         echo "FAILED  $method $path: expected $expected with '$fragment' but got $status: $(cat "$BODY")" >&2
         exit 1
     fi
@@ -42,6 +43,35 @@ for _ in {1..10}; do
 done
 expect 200 GET /api/v1/wallets/me '"status":"ACTIVE"' "$alice"
 expect 200 GET /api/v1/wallets/me/statement '"items"' "$alice"
+
+# Chuyển tiền: bob cần có hồ sơ và ví, alice cần có tiền và PIN.
+bob="$(scripts/get-token.sh bob)"
+expect '201|200' POST /api/v1/users/me/onboarding '"phoneNumber":"+84900000002"' "$bob"
+for _ in {1..10}; do
+    [[ "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $bob" "$BASE_URL/api/v1/wallets/me")" == 200 ]] && break
+    sleep 0.5
+done
+scripts/topup.sh alice 500000 >/dev/null
+expect 204 PUT /api/v1/users/me/pin '' "$alice" '{"pin":"281947","currentPin":"281947"}'
+
+balance() {
+    curl -sS --fail-with-body -H "Authorization: Bearer $1" "$BASE_URL/api/v1/wallets/me" |
+        sed -E 's/.*"amount":([0-9]+).*/\1/'
+}
+alice_before="$(balance "$alice")"
+bob_before="$(balance "$bob")"
+
+key="$(openssl rand -hex 16 | sed -E 's/(.{8})(.{4})(.{4})(.{4})(.{12})/\1-\2-\3-\4-\5/')"
+transfer='{"recipientPhone":"+84900000002","amount":{"amount":150000,"currency":"VND"},"pin":"281947"}'
+expect 200 POST /api/v1/transfers '"status":"COMPLETED"' "$alice" "$transfer" "Idempotency-Key: $key"
+# Gửi lại cùng key không trừ tiền lần nữa.
+expect 200 POST /api/v1/transfers '"status":"COMPLETED"' "$alice" "$transfer" "Idempotency-Key: $key"
+
+if (( $(balance "$alice") != alice_before - 150000 || $(balance "$bob") != bob_before + 150000 )); then
+    echo "FAILED  balances are wrong after the transfer" >&2
+    exit 1
+fi
+echo "OK      150000 moved from alice to bob exactly once"
 
 expect 404 POST /internal/postings '"code":"RESOURCE_NOT_FOUND"' "$service"
 

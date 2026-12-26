@@ -14,6 +14,9 @@ public enum ErrorType {
     CONFLICT,
 
     //tạm khóa, chưa cho thử tiếp
-    LOCKED
+    LOCKED,
+
+    //service khác chưa trả lời được, gửi lại được
+    UNAVAILABLE
 
 }
