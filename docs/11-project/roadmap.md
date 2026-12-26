@@ -17,7 +17,7 @@ gantt
     axisFormat %d/%m
     section Nền tảng
     M0 Thiết kế & tài liệu         :done,    m0, 2026-12-22, 7d
-    M1 Skeleton & hạ tầng          :         m1, after m0, 10d
+    M1 Skeleton & hạ tầng          :done,    m1, after m0, 10d
     section Lõi tiền tệ
     M2 Ledger, ví & P2P transfer   :         m2, after m1, 21d
     M3 Thông báo & event giao dịch :         m3, after m2, 7d
