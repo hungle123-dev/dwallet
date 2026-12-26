@@ -1,0 +1,2 @@
+# Sample Idempotency-Key in the API specification, not a secret
+8ffe94c943b445c480ad58fdb5ecd3e323742a8d:docs/05-api/api-specification.md:generic-api-key:167
