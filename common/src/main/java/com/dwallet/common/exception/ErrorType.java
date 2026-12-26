@@ -11,6 +11,9 @@ public enum ErrorType {
     NOT_FOUND,
 
     //xung đột với dữ liệu hoặc trạng thái đang có
-    CONFLICT
+    CONFLICT,
+
+    //tạm khóa, chưa cho thử tiếp
+    LOCKED
 
 }

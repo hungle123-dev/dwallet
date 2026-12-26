@@ -22,6 +22,7 @@ import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.FORBIDDEN;
 import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
+import static org.springframework.http.HttpStatus.LOCKED;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 import static org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE;
 import static org.springframework.http.HttpStatus.UNAUTHORIZED;
@@ -38,8 +39,11 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             case REJECTED -> UNPROCESSABLE_CONTENT;
             case NOT_FOUND -> NOT_FOUND;
             case CONFLICT -> CONFLICT;
+            case LOCKED -> LOCKED;
         };
-        return problem(status, exception.getCode(), exception.getMessage());
+        var problem = problem(status, exception.getCode(), exception.getMessage());
+        exception.getProperties().forEach(problem::setProperty);
+        return problem;
     }
 
     @ExceptionHandler(AuthenticationException.class)

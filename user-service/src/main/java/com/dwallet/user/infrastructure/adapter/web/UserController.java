@@ -1,6 +1,7 @@
 package com.dwallet.user.infrastructure.adapter.web;
 
 import com.dwallet.user.api.UsersApi;
+import com.dwallet.user.api.model.PinChangeDTO;
 import com.dwallet.user.api.model.ProfileUpdateDTO;
 import com.dwallet.user.api.model.UserDTO;
 import lombok.AllArgsConstructor;
@@ -16,6 +17,8 @@ public class UserController implements UsersApi {
 
     private final UserWebAdapter adapter;
 
+    private final PinWebAdapter pinAdapter;
+
     @Override
     public ResponseEntity<UserDTO> getMyProfile() {
         return ResponseEntity.ok(adapter.getMyProfile());
@@ -24,6 +27,12 @@ public class UserController implements UsersApi {
     @Override
     public ResponseEntity<UserDTO> updateMyProfile(ProfileUpdateDTO request) {
         return ResponseEntity.ok(adapter.updateMyProfile(request));
+    }
+
+    @Override
+    public ResponseEntity<Void> changeMyPin(PinChangeDTO request) {
+        pinAdapter.changeMyPin(request);
+        return ResponseEntity.noContent().build();
     }
 
     @Override

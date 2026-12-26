@@ -7,7 +7,7 @@
 
 Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mục tiêu và điều kiện hoàn thành của từng milestone nằm ở [Roadmap](roadmap.md). Xong việc nào thì đánh dấu việc đó trong cùng Pull Request.
 
-**Việc tiếp theo:** PIN giao dịch ở user-service.
+**Việc tiếp theo:** tra người nhận theo số điện thoại.
 
 ---
 
@@ -39,7 +39,7 @@ Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mụ
 **user-service**
 
 - [x] Cập nhật họ tên, ngày sinh (FR-USR-02)
-- [ ] Đặt, đổi và kiểm PIN, khóa sau 5 lần sai (FR-USR-03)
+- [x] Đặt, đổi và kiểm PIN, khóa sau 5 lần sai (FR-USR-03)
 - [ ] Tra người nhận theo số điện thoại, tên đã che (FR-USR-05)
 
 **transaction-service**
