@@ -54,7 +54,7 @@ wallet-service/src/main/
 │   │   └── adapter/                    # kết nối với bên ngoài
 │   │       ├── web/                    # WalletController, WalletWebAdapter
 │   │       ├── persistence/            # AccountEntity, AccountRepository, AccountRepositoryAdapter
-│   │       └── messaging/              # UserEventConsumer (chưa có)
+│   │       └── messaging/              # UserEventConsumer
 │   └── config/                         # ClockConfig
 └── resources/
     ├── api.yaml                        # mô tả API, sinh ra interface và DTO
@@ -109,7 +109,7 @@ Message Kafka sẽ đi cùng đường, chỉ thay hai bước đầu bằng `Us
 | Class | Annotation |
 |---|---|
 | Controller | `@RestController`, `@AllArgsConstructor` |
-| Adapter | `@Component`, `@AllArgsConstructor`; `@Repository` nếu tự gọi `EntityManager` |
+| Adapter | `@Component`, `@AllArgsConstructor`; `@Repository` nếu tự gọi `EntityManager`; consumer Kafka thêm `@Transactional` để ghi inbox cùng với việc xử lý |
 | Service | `@Service`, `@AllArgsConstructor`; `@Transactional` ở hàm ghi dữ liệu |
 | Repository | `@Repository` trên interface kế thừa `JpaRepository` |
 | Entity | `@Entity`, `@Table`, `@Data`, `@Builder`, `@NoArgsConstructor`, `@AllArgsConstructor` |
@@ -142,7 +142,7 @@ common/src/main/
 ├── java/com/dwallet/common/
 │   ├── exception/      # BusinessException, ApiExceptionHandler: đổi exception thành Problem Details
 │   ├── security/       # SecurityConfig: kiểm token; CurrentUser: user đang đăng nhập
-│   └── event/          # EventEnvelope; outbox: Outbox, OutboxRelay; inbox (chưa có)
+│   └── event/          # EventEnvelope; outbox: Outbox, OutboxRelay; inbox: Inbox, EventReader
 └── resources/
     └── common.yaml     # cấu hình giống nhau ở mọi service
 ```

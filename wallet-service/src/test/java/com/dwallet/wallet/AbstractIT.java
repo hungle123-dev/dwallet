@@ -19,6 +19,7 @@ import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.util.ArrayList;
@@ -40,8 +41,11 @@ public abstract class AbstractIT {
 
     private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17.12-alpine");
 
+    protected static final KafkaContainer KAFKA = new KafkaContainer("apache/kafka:4.4.0");
+
     static {
         POSTGRES.start();
+        KAFKA.start();
     }
 
     protected static final String TOKEN_WHEN_KEYCLOAK_IS_DOWN = "keycloak-is-down";
@@ -66,6 +70,7 @@ public abstract class AbstractIT {
         registry.add("WALLET_DB_URL", POSTGRES::getJdbcUrl);
         registry.add("WALLET_DB_USER", POSTGRES::getUsername);
         registry.add("WALLET_DB_PASSWORD", POSTGRES::getPassword);
+        registry.add("KAFKA_BOOTSTRAP_SERVERS", KAFKA::getBootstrapServers);
         registry.add("KEYCLOAK_ISSUER_URI", () -> "http://localhost/realms/test");
         registry.add("KEYCLOAK_JWKS_URI", () -> "http://localhost/realms/test/certs");
         //concurrency tests queue far more requests than the pool has connections
