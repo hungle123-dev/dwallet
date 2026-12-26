@@ -123,7 +123,7 @@ Sau load test: chạy job kiểm bất biến, kết quả phải bằng 0 vi ph
 | Gate | Ngưỡng |
 |---|---|
 | Unit + integration test | 100% pass |
-| Coverage (JaCoCo) | Logic nghiệp vụ ≥ 80% line, ≥ 70% branch |
+| Coverage (JaCoCo) | Logic nghiệp vụ (package `application`) ≥ 80% line, ≥ 70% branch, tính gộp unit và integration test. Báo cáo ở `target/site/jacoco/` của từng module |
 | Static analysis | SpotBugs / Sonar: 0 bug blocker/critical |
 | Dependency scan | Không có CVE Critical |
 | OpenAPI diff | Không có breaking change nếu chưa bump version |
