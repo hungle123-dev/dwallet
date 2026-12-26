@@ -1,0 +1,134 @@
+openapi: 3.0.0
+info:
+  version: 1.0.0
+  title: Transaction API
+  description: Transfers between users
+tags:
+  - name: transfers
+paths:
+  /api/v1/transfers:
+    post:
+      operationId: transfer
+      description: Sends money to the user with the given phone number. Sending the same Idempotency-Key again returns the same transaction
+      tags:
+        - transfers
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          description: Required. A new UUID for every new transfer
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/transferRequestDTO'
+      responses:
+        '200':
+          description: Money has been moved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/transferDTO'
+        '202':
+          description: Accepted, the result is not known yet
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/transferDTO'
+        '400':
+          description: Bad request
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Not allowed for this role
+        '404':
+          description: Sender has no profile yet
+        '422':
+          description: Rejected, no money was moved
+        '423':
+          description: PIN is locked
+        '503':
+          description: A service is unavailable, send the same request again
+components:
+  schemas:
+    transferRequestDTO:
+      type: object
+      required:
+        - recipientPhone
+        - amount
+        - pin
+      properties:
+        recipientPhone:
+          type: string
+          pattern: '^\+84\d{9}$'
+        amount:
+          $ref: '#/components/schemas/moneyDTO'
+        description:
+          type: string
+          maxLength: 140
+          # PostgreSQL does not store the NUL character
+          pattern: '^[^\x00]*$'
+        pin:
+          type: string
+          pattern: '^[0-9]{6}$'
+    transferDTO:
+      type: object
+      required:
+        - transactionId
+        - type
+        - status
+        - amount
+        - fee
+        - counterparty
+        - createdAt
+      properties:
+        transactionId:
+          type: string
+          format: uuid
+        type:
+          type: string
+        status:
+          type: string
+        amount:
+          $ref: '#/components/schemas/moneyDTO'
+        fee:
+          $ref: '#/components/schemas/moneyDTO'
+        counterparty:
+          $ref: '#/components/schemas/counterpartyDTO'
+        description:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: string
+          format: date-time
+    counterpartyDTO:
+      type: object
+      required:
+        - userId
+        - maskedName
+      properties:
+        userId:
+          type: string
+          format: uuid
+        maskedName:
+          type: string
+    moneyDTO:
+      type: object
+      required:
+        - amount
+        - currency
+      properties:
+        amount:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 1000000000000000
+        currency:
+          type: string
+          enum:
+            - VND

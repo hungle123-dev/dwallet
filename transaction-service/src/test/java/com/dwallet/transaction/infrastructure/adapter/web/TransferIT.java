@@ -1,0 +1,308 @@
+package com.dwallet.transaction.infrastructure.adapter.web;
+
+import com.dwallet.transaction.AbstractIT;
+import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
+import io.restassured.response.Response;
+import io.restassured.response.ValidatableResponse;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+
+@ExtendWith(OutputCaptureExtension.class)
+class TransferIT extends AbstractIT {
+
+    private static final String PIN = "739164";
+
+    private final UUID sender = UUID.randomUUID();
+
+    private final UUID recipient = UUID.randomUUID();
+
+    @BeforeEach
+    void stubServices() {
+        SERVICES.stubFor(get(urlPathEqualTo("/internal/users"))
+                .withQueryParam("phone", equalTo("+84900000002"))
+                .willReturn(okJson(user(recipient, "Bob T***"))));
+        SERVICES.stubFor(post(urlEqualTo(pinPath())).willReturn(okJson(user(sender, "Alice N***"))));
+        ledgerAnswers(aResponse().withStatus(201));
+    }
+
+    @Test
+    void shouldMoveMoneyAndReturnCompletedTransfer() {
+        var key = UUID.randomUUID();
+
+        String transactionId = transfer(key, request(150_000))
+                .statusCode(200)
+                .body("status", is("COMPLETED"))
+                .body("type", is("TRANSFER"))
+                .body("amount.amount", is(150_000))
+                .body("fee.amount", is(0))
+                .body("counterparty.userId", is(recipient.toString()))
+                .body("counterparty.maskedName", is("Bob T***"))
+                .body("completedAt", notNullValue())
+                .extract().path("transactionId");
+
+        //the ledger gets the transaction id as reference, with the token of this service
+        SERVICES.verify(postRequestedFor(urlEqualTo("/internal/postings"))
+                .withHeader("Authorization", equalTo("Bearer service-token"))
+                .withRequestBody(equalToJson("""
+                        {"referenceId":"%s","postingType":"TRANSFER","ownerId":"%s","counterpartyOwnerId":"%s",
+                         "amount":{"amount":150000,"currency":"VND"},"description":"lunch"}
+                        """.formatted(transactionId, sender, recipient))));
+        assertEquals(List.of("PROCESSING", "COMPLETED"), historyOf(transactionId));
+    }
+
+    @Test
+    void shouldReturnSameTransferWhenRequestIsSentAgain() {
+        var key = UUID.randomUUID();
+        String first = transfer(key, request(150_000)).extract().path("transactionId");
+
+        transfer(key, request(150_000))
+                .statusCode(200)
+                .body("transactionId", is(first));
+
+        SERVICES.verify(1, postRequestedFor(urlEqualTo("/internal/postings")));
+        SERVICES.verify(1, postRequestedFor(urlEqualTo(pinPath())));
+    }
+
+    @Test
+    void shouldRejectKeyUsedForDifferentBody() {
+        var key = UUID.randomUUID();
+        transfer(key, request(150_000)).statusCode(200);
+
+        transfer(key, request(200_000))
+                .statusCode(422)
+                .body("code", is("IDEMPOTENCY_KEY_REUSED"));
+    }
+
+    @Test
+    void shouldMoveMoneyOnceWhenSameRequestRunsManyTimesAtOnce() throws Exception {
+        var key = UUID.randomUUID();
+
+        var ids = new ArrayList<String>();
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var futures = new ArrayList<Future<Response>>();
+            for (int i = 0; i < 8; i++) {
+                futures.add(executor.submit(() -> send(key, request(150_000))));
+            }
+            for (var future : futures) {
+                ids.add(future.get().then().extract().path("transactionId"));
+            }
+        }
+
+        assertEquals(1, ids.stream().distinct().count(), ids.toString());
+        SERVICES.verify(1, postRequestedFor(urlEqualTo("/internal/postings")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"INSUFFICIENT_FUNDS", "WALLET_LOCKED", "WALLET_NOT_FOUND"})
+    void shouldFailTransferThatLedgerRejects(String code) {
+        ledgerAnswers(aResponse().withStatus(422)
+                .withHeader("Content-Type", "application/problem+json")
+                .withBody("{\"code\":\"" + code + "\",\"detail\":\"Account 123 has a problem\"}"));
+        var key = UUID.randomUUID();
+
+        transfer(key, request(150_000))
+                .statusCode(422)
+                .body("code", is(code))
+                .body("detail", is("Transfer was rejected, no money was moved"))
+                .body("transactionId", notNullValue());
+
+        //sending it again gives the same answer without trying again
+        transfer(key, request(150_000)).statusCode(422).body("code", is(code));
+        SERVICES.verify(1, postRequestedFor(urlEqualTo("/internal/postings")));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "503, 0",
+            "500, 0",
+            "403, 0",
+            "201, 3000"
+    })
+    void shouldAcceptTransferWhenResultIsUnknown(int status, int delay) {
+        ledgerAnswers(aResponse().withStatus(status).withFixedDelay(delay));
+        var key = UUID.randomUUID();
+
+        String transactionId = transfer(key, request(150_000))
+                .statusCode(202)
+                .body("status", is("PROCESSING"))
+                .body("completedAt", nullValue())
+                .extract().path("transactionId");
+
+        transfer(key, request(150_000)).statusCode(202).body("transactionId", is(transactionId));
+        assertEquals(List.of("PROCESSING"), historyOf(transactionId));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "422, INVALID_PIN",
+            "422, PIN_NOT_SET",
+            "423, PIN_LOCKED",
+            "404, NOT_ONBOARDED"
+    })
+    void shouldPassOnAnswerAboutPinWithoutCreatingTransaction(int status, String code) {
+        SERVICES.stubFor(post(urlEqualTo(pinPath())).willReturn(aResponse().withStatus(status)
+                .withHeader("Content-Type", "application/problem+json")
+                .withBody("{\"code\":\"" + code + "\",\"detail\":\"message\",\"remainingAttempts\":3}")));
+
+        transfer(UUID.randomUUID(), request(150_000))
+                .statusCode(status)
+                .body("code", is(code))
+                .body("remainingAttempts", is(3));
+
+        assertEquals(0, transactionsOfSender());
+        SERVICES.verify(0, postRequestedFor(urlEqualTo("/internal/postings")));
+    }
+
+    @Test
+    void shouldAllowSameKeyAfterWrongPin() {
+        var key = UUID.randomUUID();
+        SERVICES.stubFor(post(urlEqualTo(pinPath())).willReturn(aResponse().withStatus(422)
+                .withHeader("Content-Type", "application/problem+json")
+                .withBody("{\"code\":\"INVALID_PIN\",\"detail\":\"message\"}")));
+        transfer(key, request(150_000)).statusCode(422);
+
+        SERVICES.stubFor(post(urlEqualTo(pinPath())).willReturn(okJson(user(sender, "Alice N***"))));
+
+        transfer(key, request(150_000)).statusCode(200);
+    }
+
+    @Test
+    void shouldAskToRetryWhenUserServiceIsUnavailable() {
+        SERVICES.stubFor(post(urlEqualTo(pinPath())).willReturn(aResponse().withStatus(503)));
+
+        transfer(UUID.randomUUID(), request(150_000))
+                .statusCode(503)
+                .body("code", is("DEPENDENCY_UNAVAILABLE"));
+
+        assertEquals(0, transactionsOfSender());
+    }
+
+    @Test
+    void shouldRejectUnknownRecipient() {
+        SERVICES.stubFor(get(urlPathEqualTo("/internal/users")).willReturn(aResponse().withStatus(404)));
+
+        transfer(UUID.randomUUID(), request(150_000))
+                .statusCode(422)
+                .body("code", is("RECIPIENT_NOT_FOUND"));
+    }
+
+    @Test
+    void shouldRequireIdempotencyKey() {
+        givenUser(sender)
+                .contentType("application/json")
+                .body(request(150_000))
+                .post("/api/v1/transfers")
+                .then()
+                .statusCode(400)
+                .body("code", is("IDEMPOTENCY_KEY_MISSING"));
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "\"recipientPhone\":\"+84900000002\"|\"recipientPhone\":\"0900000002\"",
+            "\"amount\":150000|\"amount\":1500.5",
+            "\"currency\":\"VND\"|\"currency\":\"USD\"",
+            "\"pin\":\"739164\"|\"pin\":\"73916\"",
+            "\"description\":\"lunch\"|\"unknown\":1"
+    })
+    void shouldRejectMalformedRequest(String part, String replacement) {
+        givenUser(sender)
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType("application/json")
+                .body(json(150_000).replace(part, replacement))
+                .post("/api/v1/transfers")
+                .then()
+                .statusCode(400)
+                .body("code", is("VALIDATION_ERROR"));
+        SERVICES.verify(0, postRequestedFor(urlEqualTo("/internal/postings")));
+    }
+
+    @Test
+    void shouldNeverLogOrStorePin(CapturedOutput output) {
+        transfer(UUID.randomUUID(), request(150_000)).statusCode(200);
+        ledgerAnswers(aResponse().withStatus(503));
+        transfer(UUID.randomUUID(), request(150_000)).statusCode(202);
+
+        assertFalse(output.getAll().contains(PIN));
+        assertEquals(0, jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM transactions t WHERE t::text LIKE '%" + PIN + "%'", Integer.class));
+    }
+
+    private String pinPath() {
+        return "/internal/users/" + sender + "/pin/verify";
+    }
+
+    private void ledgerAnswers(ResponseDefinitionBuilder response) {
+        SERVICES.stubFor(post(urlEqualTo("/internal/postings")).willReturn(response));
+    }
+
+    private String user(UUID id, String maskedName) {
+        return "{\"id\":\"%s\",\"maskedName\":\"%s\",\"kycStatus\":\"NONE\",\"extra\":1}"
+                .formatted(id, maskedName);
+    }
+
+    private String json(long amount) {
+        return """
+                {"recipientPhone":"+84900000002","amount":{"amount":%d,"currency":"VND"},\
+                "description":"lunch","pin":"%s"}""".formatted(amount, PIN);
+    }
+
+    private Map<String, Object> request(long amount) {
+        return Map.of("recipientPhone", "+84900000002",
+                "amount", Map.of("amount", amount, "currency", "VND"),
+                "description", "lunch",
+                "pin", PIN);
+    }
+
+    private Response send(UUID key, Map<String, Object> body) {
+        return givenUser(sender)
+                .header("Idempotency-Key", key.toString())
+                .contentType("application/json")
+                .body(body)
+                .post("/api/v1/transfers");
+    }
+
+    private ValidatableResponse transfer(UUID key, Map<String, Object> body) {
+        return send(key, body).then();
+    }
+
+    private List<String> historyOf(String transactionId) {
+        return jdbcTemplate.queryForList(
+                "SELECT to_status FROM transaction_status_history WHERE transaction_id = ?::uuid ORDER BY created_at",
+                String.class, transactionId);
+    }
+
+    private int transactionsOfSender() {
+        return jdbcTemplate.queryForObject("SELECT count(*) FROM transactions WHERE user_id = ?",
+                Integer.class, sender);
+    }
+
+}

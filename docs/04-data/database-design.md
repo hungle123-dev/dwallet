@@ -125,26 +125,23 @@ SELECT SUM(balance) FROM accounts;   -- phải = 0
 ```sql
 CREATE TABLE transactions (
     id                    UUID PRIMARY KEY,
-    type                  VARCHAR(20) NOT NULL CHECK (type IN ('TRANSFER','TOPUP','WITHDRAWAL')),
-    status                VARCHAR(20) NOT NULL,
-    user_id               UUID        NOT NULL,      -- người khởi tạo
-    counterparty_user_id  UUID,                      -- người nhận (TRANSFER)
-    amount                BIGINT      NOT NULL CHECK (amount > 0),
-    fee                   BIGINT      NOT NULL DEFAULT 0 CHECK (fee >= 0),
-    currency              VARCHAR(3)  NOT NULL DEFAULT 'VND',
+    type                  VARCHAR(20)  NOT NULL CHECK (type IN ('TRANSFER')),
+    status                VARCHAR(20)  NOT NULL CHECK (status IN ('PROCESSING','COMPLETED','FAILED')),
+    user_id               UUID         NOT NULL,      -- người khởi tạo
+    counterparty_user_id  UUID         NOT NULL,      -- người nhận
+    sender_name           VARCHAR(100) NOT NULL,      -- tên đã che, ghi lại lúc tạo
+    counterparty_name     VARCHAR(100) NOT NULL,
+    amount                BIGINT       NOT NULL CHECK (amount > 0),
+    currency              VARCHAR(3)   NOT NULL CHECK (currency = 'VND'),
     description           VARCHAR(140),
     idempotency_key       VARCHAR(64),
-    request_hash          CHAR(64),
+    request_hash          VARCHAR(64)  NOT NULL,
     failure_code          VARCHAR(50),
-    failure_message       VARCHAR(255),
-    payment_ref           VARCHAR(100),              -- topup/withdrawal
-    bank_account_masked   VARCHAR(30),               -- withdrawal
-    expires_at            TIMESTAMPTZ,
-    completed_at          TIMESTAMPTZ,
-    version               BIGINT      NOT NULL DEFAULT 0,
-    created_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at            TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_at            TIMESTAMPTZ  NOT NULL,
+    updated_at            TIMESTAMPTZ  NOT NULL,
+    completed_at          TIMESTAMPTZ
 );
+-- Nạp và rút (M4) thêm loại, trạng thái, phí và các cột của cổng thanh toán.
 CREATE UNIQUE INDEX uq_transactions_idempotency ON transactions (user_id, idempotency_key)
     WHERE idempotency_key IS NOT NULL;
 CREATE INDEX idx_transactions_user_created ON transactions (user_id, created_at DESC, id DESC);

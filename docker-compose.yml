@@ -132,6 +132,31 @@ services:
       <<: *app-healthcheck
       test: wget -qO- http://127.0.0.1:8082/actuator/health/readiness
 
+  transaction-service:
+    <<: *app
+    build: transaction-service
+    environment:
+      <<: *keycloak-env
+      KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/dwallet/protocol/openid-connect/token
+      TRANSACTION_SERVICE_CLIENT_SECRET: ${TRANSACTION_SERVICE_CLIENT_SECRET:?}
+      TRANSACTION_DB_URL: jdbc:postgresql://postgres:5432/transaction_db
+      TRANSACTION_DB_USER: transaction_db
+      TRANSACTION_DB_PASSWORD: ${TRANSACTION_DB_PASSWORD:?}
+      USER_SERVICE_URL: http://user-service:8081
+      WALLET_SERVICE_URL: http://wallet-service:8082
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      user-service:
+        condition: service_healthy
+      wallet-service:
+        condition: service_healthy
+    healthcheck:
+      <<: *app-healthcheck
+      test: wget -qO- http://127.0.0.1:8083/actuator/health/readiness
+
   api-gateway:
     <<: *app
     build: api-gateway
@@ -139,12 +164,15 @@ services:
       <<: *keycloak-env
       USER_SERVICE_URL: http://user-service:8081
       WALLET_SERVICE_URL: http://wallet-service:8082
+      TRANSACTION_SERVICE_URL: http://transaction-service:8083
     ports:
       - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
     depends_on:
       user-service:
         condition: service_healthy
       wallet-service:
+        condition: service_healthy
+      transaction-service:
         condition: service_healthy
     healthcheck:
       <<: *app-healthcheck

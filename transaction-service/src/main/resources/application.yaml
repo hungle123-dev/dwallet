@@ -1,0 +1,38 @@
+spring:
+  application:
+    name: transaction-service
+  config:
+    import: classpath:common.yaml
+  datasource:
+    url: ${TRANSACTION_DB_URL}
+    username: ${TRANSACTION_DB_USER}
+    password: ${TRANSACTION_DB_PASSWORD}
+    hikari:
+      # Bên gọi có giới hạn thời gian chờ: kết nối và mỗi khóa chờ tối đa 1 giây rồi báo lỗi để gửi lại.
+      connection-timeout: 1000
+      connection-init-sql: SET lock_timeout = '1s'
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  security:
+    oauth2:
+      client:
+        registration:
+          dwallet:
+            client-id: transaction-service
+            client-secret: ${TRANSACTION_SERVICE_CLIENT_SECRET}
+            authorization-grant-type: client_credentials
+        provider:
+          dwallet:
+            token-uri: ${KEYCLOAK_TOKEN_URI}
+server:
+  port: 8083
+springdoc:
+  paths-to-exclude: /internal/**
+management:
+  endpoint:
+    health:
+      group:
+        readiness:
+          include: readinessState,db

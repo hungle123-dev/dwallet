@@ -41,7 +41,8 @@ class ApiExceptionHandlerTest {
             "REJECTED, UNPROCESSABLE_CONTENT",
             "NOT_FOUND, NOT_FOUND",
             "CONFLICT, CONFLICT",
-            "LOCKED, LOCKED"
+            "LOCKED, LOCKED",
+            "UNAVAILABLE, SERVICE_UNAVAILABLE"
     })
     void shouldReturnCodeOfBusinessException(ErrorType type, HttpStatus status) {
         assertProblem(new BusinessException(type, "SOME_CODE", "message") { }, status, "SOME_CODE");

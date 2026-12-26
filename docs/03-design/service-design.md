@@ -189,9 +189,7 @@ Mọi lần đổi trạng thái đều được kiểm theo **bảng chuyển h
 **P2P TRANSFER**
 ```mermaid
 stateDiagram-v2
-    [*] --> CREATED
-    CREATED --> PROCESSING: validate OK
-    CREATED --> FAILED: PIN sai / hạn mức / KYC
+    [*] --> PROCESSING: đã kiểm người nhận và PIN
     PROCESSING --> COMPLETED: posting OK
     PROCESSING --> FAILED: INSUFFICIENT_FUNDS / WALLET_LOCKED
     PROCESSING --> PROCESSING: timeout → retry / recovery job
@@ -255,16 +253,19 @@ stateDiagram-v2
 ```text
 POST /api/v1/transfers   (Idempotency-Key: K, user U, body B)
 
-hash = SHA-256(canonicalJson(B))
+hash = SHA-256(recipientPhone, amount, currency, description)    // không gồm PIN
 tx = repo.findByUserIdAndIdempotencyKey(U, K)
 if tx exists:
     if tx.requestHash != hash → 422 IDEMPOTENCY_KEY_REUSED
-    else → trả lại response theo trạng thái hiện tại của tx (200/202), KHÔNG xử lý lại
+    else → trả theo trạng thái hiện tại của tx (200, 202 hoặc 422), KHÔNG xử lý lại
 else:
-    insert Transaction(status=CREATED, idempotencyKey=K, requestHash=hash)
-      └─ unique (user_id, idempotency_key): request song song thua → đọc lại, xử lý như nhánh trên
-    tiếp tục saga
+    tra người nhận, kiểm PIN                       // sai thì chưa có giao dịch nào, gõ lại với cùng K được
+    insert Transaction(status=PROCESSING, ...)     // unique (user_id, idempotency_key):
+                                                   // request song song thua → đọc lại, xử lý như nhánh trên
+    gọi wallet-service
 ```
+
+Kiểm xong mới tạo giao dịch: PIN không được lưu, nên một giao dịch tạo trước khi kiểm PIN sẽ không bao giờ kiểm lại được. PIN không nằm trong `request_hash` vì chỉ có 1 triệu khả năng.
 
 Key hết hạn sau 24 giờ (BR-09). Job dọn dẹp xóa cột `idempotency_key` (set NULL) của giao dịch quá 24 giờ, nhưng **không** xóa giao dịch.
 
@@ -356,11 +357,11 @@ sequenceDiagram
 
     U->>GW: POST /api/v1/transfers (JWT, Idempotency-Key)
     GW->>TS: forward (+traceparent)
-    TS->>TS: idempotency check, insert tx CREATED
+    TS->>TS: idempotency check
     TS->>US: GET /internal/users?phone=... (resolve recipient)
     TS->>US: POST /internal/users/{id}/pin/verify
     US-->>TS: 200 OK
-    TS->>TS: reserveLimit (FOR UPDATE), tx → PROCESSING
+    TS->>TS: reserveLimit (FOR UPDATE), insert tx PROCESSING
     TS->>WS: POST /internal/postings {TRANSFER, ref=txId}
     WS->>WS: lock accounts (ordered), apply, insert entries + outbox
     WS-->>TS: 201 posting đã ghi (API §4.5)

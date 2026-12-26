@@ -6,7 +6,8 @@ spring:
   http:
     clients:
       connect-timeout: 1s
-      read-timeout: 3s
+      # Một lần chuyển tiền gồm nhiều lần gọi service khác, gateway không được bỏ cuộc trước.
+      read-timeout: 10s
   cloud:
     gateway:
       server:
@@ -20,5 +21,9 @@ spring:
               uri: ${WALLET_SERVICE_URL}
               predicates:
                 - Path=/api/v1/wallets/**
+            - id: transaction-service
+              uri: ${TRANSACTION_SERVICE_URL}
+              predicates:
+                - Path=/api/v1/transfers/**
 server:
   port: 8080

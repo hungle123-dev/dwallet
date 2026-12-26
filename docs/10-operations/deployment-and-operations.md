@@ -42,7 +42,7 @@
 |---|---|
 | `common.yaml` trong module `common` | Cấu hình giống nhau ở mọi service: kiểm token, đọc JSON |
 | `application.yaml` của từng service | Cấu hình riêng của service đó |
-| Biến môi trường | Giá trị khác nhau theo môi trường, ví dụ: `WALLET_DB_URL`, `WALLET_DB_USER`, `WALLET_DB_PASSWORD`, `KEYCLOAK_ISSUER_URI`, `KEYCLOAK_JWKS_URI`, `KAFKA_BOOTSTRAP_SERVERS`, `USER_SERVICE_URL`, `WALLET_SERVICE_URL`, `GATEWAY_PUBLIC_URL`, `SERVER_PORT`, `WEBHOOK_SECRET`, `KYC_ENCRYPTION_KEY`, `BANK_ACCOUNT_ENCRYPTION_KEY`. Thiếu biến bắt buộc thì service dừng ngay lúc khởi động |
+| Biến môi trường | Giá trị khác nhau theo môi trường, ví dụ: `WALLET_DB_URL`, `WALLET_DB_USER`, `WALLET_DB_PASSWORD`, `KEYCLOAK_ISSUER_URI`, `KEYCLOAK_JWKS_URI`, `KAFKA_BOOTSTRAP_SERVERS`, `USER_SERVICE_URL`, `WALLET_SERVICE_URL`, `TRANSACTION_SERVICE_URL`, `TRANSACTION_DB_URL`, `KEYCLOAK_TOKEN_URI`, `TRANSACTION_SERVICE_CLIENT_SECRET`, `GATEWAY_PUBLIC_URL`, `SERVER_PORT`, `WEBHOOK_SECRET`, `KYC_ENCRYPTION_KEY`, `BANK_ACCOUNT_ENCRYPTION_KEY`. Thiếu biến bắt buộc thì service dừng ngay lúc khởi động |
 | `.env` (gitignored) | Secret cho Docker Compose. Mẫu ở `.env.example` |
 
 Cấu hình nghiệp vụ được externalize (không hard-code):

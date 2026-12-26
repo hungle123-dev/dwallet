@@ -1,0 +1,35 @@
+package com.dwallet.transaction.infrastructure.adapter.persistence;
+
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.stereotype.Repository;
+import java.util.Optional;
+import java.util.UUID;
+
+@Repository
+public interface TransactionRepository extends JpaRepository<TransactionEntity, UUID> {
+
+    Optional<TransactionEntity> findByUserIdAndIdempotencyKey(UUID userId, String idempotencyKey);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from TransactionEntity t where t.id = :id")
+    Optional<TransactionEntity> lock(UUID id);
+
+    //không ghi gì nếu Idempotency-Key đã được dùng, kể cả bởi request đang chạy cùng lúc
+    @Modifying
+    @Query(nativeQuery = true, value = """
+            INSERT INTO transactions (id, type, status, user_id, counterparty_user_id, sender_name, counterparty_name,
+                                      amount, currency, description, idempotency_key, request_hash,
+                                      created_at, updated_at)
+            VALUES (:#{#t.id}, :#{#t.type.name()}, :#{#t.status.name()}, :#{#t.userId}, :#{#t.counterpartyUserId},
+                    :#{#t.senderName}, :#{#t.counterpartyName}, :#{#t.amount}, :#{#t.currency.name()},
+                    :#{#t.description}, :#{#t.idempotencyKey}, :#{#t.requestHash},
+                    :#{#t.createdAt}, :#{#t.updatedAt})
+            ON CONFLICT (user_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING
+            """)
+    int insertIfAbsent(TransactionEntity t);
+
+}
