@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Phiên bản** | 0.1 (Draft) |
-| **Cập nhật** | 2026-12-24 |
+| **Cập nhật** | 2026-12-26 |
 | **DBMS** | PostgreSQL (mỗi service một database logic, có user riêng) |
 | **Migration** | Flyway: `src/main/resources/db/migration/V{n}__{mô_tả}.sql` |
 
@@ -14,15 +14,15 @@
 | Hạng mục | Quy ước |
 |---|---|
 | Tên bảng / cột | `snake_case`, bảng dạng số nhiều (`accounts`, `ledger_entries`) |
-| Khóa chính | `id UUID` (UUID v7, sinh ở ứng dụng bằng `IdGenerator` trong `common-core`). Id mới luôn chèn vào cuối B-tree index. Thứ tự tăng: theo ms, và trong cùng ms nhờ bộ đếm 12 bit (RFC 9562 §6.2 Method 1). Chỉ tăng tuyệt đối trong một instance; giữa các instance chỉ tăng theo ms, nên câu truy vấn cần thứ tự thì sắp theo `(created_at, id)`. `created_at` cũng do instance ghi, nên đồng hồ lệch nhau thì thứ tự này vẫn có thể sai: SDD §3.6 |
+| Khóa chính | `id UUID` (UUID v7, tăng dần theo thời gian nên chèn vào index hiệu quả) |
 | Tiền | `BIGINT` (minor unit) + `currency VARCHAR(3)` (vì sao không `CHAR`: xem §2.1) |
 | Thời gian | `TIMESTAMPTZ`, lưu UTC, tên cột `*_at` |
 | Enum | `VARCHAR(n)` + `CHECK (col IN (...))`. Không dùng PostgreSQL ENUM vì khó migrate. |
 | Audit | `created_at` (bắt buộc), `updated_at` (bảng có cập nhật) |
-| Optimistic lock | `version BIGINT` cho aggregate được cập nhật (`@Version`). Câu UPDATE viết tay phải tăng `version` (SDD §3.4) |
+| Optimistic lock | `version BIGINT` cho bảng có nhiều nơi cùng cập nhật |
 | Index | `idx_<bảng>_<cột>`, unique `uq_<bảng>_<cột>`, check `chk_<bảng>_<mô_tả>` |
 | Xóa | **Không** xóa cứng dữ liệu tài chính. Dữ liệu khác xóa mềm nếu cần. |
-| Quyền | Mỗi service một DB user, chỉ có quyền trên DB của mình (`infra/postgres/init`). **Từ đầu tới M5-13:** service và Flyway dùng chung user đó, và user này sở hữu schema. **Từ M5-13:** user ứng dụng không có quyền DDL, Flyway dùng user migration riêng. Giới hạn của giai đoạn đầu: xem §2.2 |
+| Quyền | Mỗi service một DB user, chỉ có quyền trên DB của mình. Khi hardening (M5) tách tiếp user chạy migration và user của ứng dụng |
 
 ---
 
@@ -43,9 +43,8 @@ erDiagram
         varchar currency
         varchar status
         bigint balance
-        bigint version
+        bigint last_seq "số thứ tự bút toán gần nhất"
         timestamptz created_at
-        timestamptz updated_at
     }
     ledger_transactions {
         uuid id PK
@@ -61,23 +60,16 @@ erDiagram
     ledger_entries {
         uuid id PK
         uuid transaction_id FK
-        smallint line_no
+        integer line_no
         uuid account_id FK
+        bigint account_seq
         varchar direction
         bigint amount
         bigint balance_after
-        timestamptz created_at
     }
 ```
 
-DDL nằm trong các migration, **là nguồn sự thật duy nhất** (không chép lại ở đây để tránh lệch):
-
-| Migration | Nội dung |
-|---|---|
-| [`V1__create_ledger.sql`](../../services/wallet-service/src/main/resources/db/migration/V1__create_ledger.sql) | `accounts`, `ledger_transactions`, `ledger_entries`, index |
-| [`V2__seed_system_accounts.sql`](../../services/wallet-service/src/main/resources/db/migration/V2__seed_system_accounts.sql) | 4 tài khoản hệ thống với UUID cố định |
-| [`V3__ledger_append_only.sql`](../../services/wallet-service/src/main/resources/db/migration/V3__ledger_append_only.sql) | Trigger chặn `UPDATE`/`DELETE`/`TRUNCATE` trên bảng ledger |
-| [`V4__ledger_transaction_amount_fee.sql`](../../services/wallet-service/src/main/resources/db/migration/V4__ledger_transaction_amount_fee.sql) | `ledger_transactions.amount` (`> 0`) và `fee` (`>= 0`), `NOT NULL` |
+> Migration hiện tại chưa có `fee` và `reversal_of`; hai cột này được thêm cùng luồng rút tiền và đảo giao dịch.
 
 **Quyết định thiết kế**
 
@@ -86,12 +78,13 @@ DDL nằm trong các migration, **là nguồn sự thật duy nhất** (không c
 | Tiền là `BIGINT` (đồng) | Không dùng số thực (ADR-0003) |
 | `currency VARCHAR(3)`, không dùng `CHAR(3)` | `CHAR` tự thêm khoảng trắng và không khớp kiểu `String` khi Hibernate validate schema |
 | `ledger_transactions.currency` | Mọi bút toán của một posting cùng loại tiền; đọc lại posting không cần join `accounts` |
-| `ledger_transactions.amount`, `fee` | Dòng bút toán của `WITHDRAW_HOLD` chỉ có tổng `amount + fee`. Không lưu riêng thì không kiểm được lệnh kết thúc lần rút có đúng số tiền và phí (INV-8): một `SETTLE` cùng tổng nhưng chia khác sẽ chuyển nhầm phí sang `PAYOUT_SETTLEMENT`. Sao kê cũng cần hiển thị phí riêng. `NOT NULL` không `DEFAULT`: lúc thêm chưa có posting nào, và bảng append-only nên không thể điền sau |
+| `ledger_transactions.amount`, `fee` | Dòng bút toán của `WITHDRAW_HOLD` chỉ có tổng `amount + fee`. Không lưu riêng thì không kiểm được lệnh kết thúc lần rút có đúng số tiền và phí (INV-8): một `SETTLE` cùng tổng nhưng chia khác sẽ chuyển nhầm phí sang `PAYOUT_SETTLEMENT`. Sao kê cũng cần hiển thị phí riêng. |
 | `ledger_entries.line_no` + unique `(transaction_id, line_no)` | Thứ tự dòng ổn định khi đọc lại (so sánh posting idempotent). Index unique này cũng phục vụ truy vấn theo `transaction_id` nên không cần index riêng |
+| `ledger_entries.account_seq` + unique `(account_id, account_seq)` | Số thứ tự theo từng tài khoản, để sao kê luôn đúng thứ tự ghi (SDD §3.6) |
 | Unique `(reference_id, posting_type)` (INV-6) | Một bước nghiệp vụ chỉ được ghi sổ một lần (idempotency). Cùng reference khác `posting_type` thì được, ví dụ `WITHDRAW_HOLD` rồi `WITHDRAW_SETTLE` |
-| Unique partial index `uq_accounts_user_wallet` | Mỗi user một ví cho mỗi loại tiền. Là "trọng tài" cho `INSERT ... ON CONFLICT` khi mở ví |
-| `CHECK (account_type IN ('SYSTEM_TOPUP_SETTLEMENT', 'SYSTEM_PAYOUT_SETTLEMENT') OR balance >= 0)` (INV-3) | Lớp phòng thủ cuối sau kiểm tra trong domain (BR-01). Chỉ tài khoản settlement của hệ thống được âm. Viết thẳng theo loại, không có cột `allow_negative`: quyền được âm gắn với loại tài khoản, có cột thì một dòng có thể khai sai |
-| Unique partial index `uq_accounts_system_account` trên `(account_type, currency) WHERE owner_id IS NULL` | Mỗi loại tài khoản hệ thống chỉ có một tài khoản cho mỗi loại tiền (ví dụ không thể có hai `SYSTEM_WITHDRAW_SUSPENSE`) |
+| Unique partial index `uq_accounts_wallet` | Mỗi user một ví cho mỗi loại tiền. Là "trọng tài" cho `INSERT ... ON CONFLICT` khi mở ví |
+| `CHECK (account_type IN ('SYSTEM_TOPUP_SETTLEMENT', 'SYSTEM_PAYOUT_SETTLEMENT') OR balance >= 0)` (INV-3) | Lớp phòng thủ cuối sau kiểm tra trong code (BR-01). Chỉ tài khoản settlement của hệ thống được âm. Viết thẳng theo loại, không có cột `allow_negative`: quyền được âm gắn với loại tài khoản, có cột thì một dòng có thể khai sai |
+| Unique partial index `uq_accounts_system` trên `(account_type, currency) WHERE owner_id IS NULL` | Mỗi loại tài khoản hệ thống chỉ có một tài khoản cho mỗi loại tiền (ví dụ không thể có hai `SYSTEM_WITHDRAW_SUSPENSE`) |
 | `CHECK ((posting_type = 'REVERSAL') = (reversal_of IS NOT NULL))` + unique partial index `uq_ledger_tx_reversal_of` | REVERSAL luôn trỏ tới posting gốc, loại khác không bao giờ trỏ, và một posting chỉ bị đảo một lần |
 | CHECK giá trị enum (`chk_*_type`, `chk_*_status`, `chk_*_currency`, `chk_ledger_entries_direction`) | Giá trị lạ không vào được DB, kể cả khi ghi bằng SQL tay |
 | `CHECK ((account_type = 'USER_WALLET') = (owner_id IS NOT NULL))` | Ví user luôn có chủ, tài khoản hệ thống không có chủ |
@@ -100,9 +93,9 @@ DDL nằm trong các migration, **là nguồn sự thật duy nhất** (không c
 
 ### 2.2 Append-only (INV-7, BR-11)
 
-Trigger `forbid_ledger_mutation` từ chối mọi `UPDATE`, `DELETE`, `TRUNCATE` trên `ledger_transactions` và `ledger_entries` với SQLSTATE `42501` (`insufficient_privilege`). Sửa sai bằng posting `REVERSAL`, không sửa dòng cũ. Kiểm chứng bởi TC-LED-07 (`LedgerSchemaIT`): mỗi trường hợp kiểm SQLSTATE `42501` và tên bảng trong thông báo lỗi, vì `TRUNCATE ... CASCADE` chạm cả hai bảng.
+Trigger ở DB từ chối mọi `UPDATE`, `DELETE`, `TRUNCATE` trên `ledger_transactions` và `ledger_entries`. Sửa sai bằng lệnh `REVERSAL`, không sửa dòng cũ.
 
-**Giới hạn:** trigger áp dụng cho mọi role, kể cả superuser, nên chặn được bug và SQL gõ nhầm. Nhưng role sở hữu bảng có thể cố ý `DROP TRIGGER`. Tới M5-13, service và Flyway dùng chung role `wallet_svc` (chủ sở hữu). Hướng nâng cấp (M5, hardening): tách role `wallet_migrator` (sở hữu schema, chỉ Flyway dùng) và `wallet_app` (chỉ có `SELECT`/`INSERT` trên bảng ledger, `SELECT`/`INSERT`/`UPDATE` trên `accounts`).
+**Giới hạn:** user sở hữu bảng vẫn có thể cố ý gỡ trigger. Ở bước hardening (M5), ứng dụng dùng một user chỉ có quyền `SELECT`/`INSERT` trên hai bảng này.
 
 ### 2.3 Truy vấn kiểm tra bất biến (dùng trong job FR-REC-02)
 
@@ -189,6 +182,8 @@ CREATE TABLE admin_audit_log (
     created_at  TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
 ```
+
+wallet_db cũng có bảng `admin_audit_log` cùng cấu trúc, ghi thao tác khóa và mở ví (FR-ADM-03).
 
 ---
 
@@ -344,4 +339,3 @@ CREATE TABLE shedlock (
 | `notifications` | 90 ngày | |
 
 - Backup: `pg_dump` hằng ngày (local). Production nên dùng PITR (WAL archiving).
-- Hướng mở rộng khi dữ liệu lớn: **partition** `ledger_entries` theo tháng (`PARTITION BY RANGE (created_at)`).

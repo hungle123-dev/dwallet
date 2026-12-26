@@ -4,7 +4,7 @@
 |---|---|
 | **Dự án** | dwallet: Digital Wallet Platform |
 | **Phiên bản** | 0.1 (Draft) |
-| **Cập nhật** | 2026-12-22 |
+| **Cập nhật** | 2026-12-26 |
 | **Chuẩn tham khảo** | ISO/IEC/IEEE 29148 (rút gọn) |
 
 ---
@@ -66,7 +66,7 @@ flowchart LR
 | C-01 | Chỉ hỗ trợ một loại tiền: **VND**. Kiến trúc vẫn chừa trường `currency` để mở rộng. |
 | C-02 | Số tiền là **số nguyên** (đồng). Không dùng kiểu số thực. |
 | C-03 | Triển khai một region. Không yêu cầu multi-region. |
-| C-04 | Payment provider và KYC là giả lập, nhưng giao tiếp qua adapter giống tích hợp thật. |
+| C-04 | Payment provider và KYC là giả lập, nhưng luồng giao tiếp giống tích hợp thật. |
 | C-05 | Backend dùng Java 25 (LTS) + Spring Boot 4.2. Mỗi service có database riêng. |
 | C-06 | Múi giờ lưu trữ: UTC. Múi giờ hiển thị và tính hạn mức ngày: `Asia/Ho_Chi_Minh`. |
 
@@ -179,7 +179,7 @@ flowchart LR
 | NFR-SEC-03 | Bảo mật | Đáp ứng checklist **OWASP API Security Top 10**. | Xem [Security Design](../08-security/security-design.md) |
 | NFR-OBS-01 | Quan sát | Mọi request có `traceId`, truy vết xuyên suốt qua REST và Kafka. | Grafana Tempo |
 | NFR-OBS-02 | Quan sát | Có dashboard nghiệp vụ (số giao dịch theo loại/trạng thái, độ trễ saga) và dashboard kỹ thuật. | Grafana |
-| NFR-MAINT-01 | Bảo trì | Domain logic có coverage ≥ **80%**. Quy tắc kiến trúc được kiểm tra bằng ArchUnit. | JaCoCo, CI |
+| NFR-MAINT-01 | Bảo trì | Logic nghiệp vụ có coverage ≥ **80%**. | JaCoCo, CI |
 | NFR-MAINT-02 | Bảo trì | Mỗi service build, test và deploy độc lập. | CI pipeline |
 | NFR-SCAL-01 | Mở rộng | Service stateless, scale ngang được (≥ 2 instance) mà không sai dữ liệu. | Test chạy 2 instance |
 | NFR-PORT-01 | Di động | Toàn bộ hệ thống khởi động bằng **một lệnh** `docker compose up`. | README |

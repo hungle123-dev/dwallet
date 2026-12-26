@@ -31,4 +31,4 @@ Ví dụ: verify PIN, resolve người nhận, posting `TRANSFER` / `WITHDRAW_HO
 
 ## Hệ quả
 - ➕ P2P trả kết quả ngay (`200 COMPLETED`) trong đa số trường hợp.
-- ➖ Wallet-service chết thì P2P lỗi `503`. Đây là đánh đổi được chấp nhận, vì không thể chuyển tiền khi sổ cái không sẵn sàng.
+- ➖ Wallet-service chết thì P2P không hoàn tất ngay: trả `202 PROCESSING` nếu lệnh có thể đã được gửi, `503` nếu circuit breaker đang mở. Chấp nhận được, vì không thể chuyển tiền khi sổ cái không sẵn sàng.

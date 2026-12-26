@@ -4,11 +4,11 @@
 |---|---|
 | **Phiên bản API** | v1 |
 | **Phiên bản tài liệu** | 0.1 (Draft) |
-| **Cập nhật** | 2026-12-22 |
+| **Cập nhật** | 2026-12-26 |
 | **Base URL (local)** | `http://localhost:8080` (api-gateway) |
 | **Đặc tả máy đọc được** | Mỗi service sinh OpenAPI 3 tại `/v3/api-docs`. Gateway gom lại tại `/swagger-ui.html` |
 
-> Tài liệu này là **hợp đồng API ở mức thiết kế**. Khi đã code, file OpenAPI sinh từ code là nguồn sự thật. CI kiểm tra breaking change bằng `openapi-diff`.
+> Tài liệu này là **hợp đồng API ở mức thiết kế**. Khi code, đặc tả chính thức là file `api.yaml` của từng service; interface và DTO được sinh từ đó. CI sẽ kiểm tra breaking change bằng `openapi-diff`.
 
 ---
 
@@ -109,6 +109,8 @@ Content-Type: application/problem+json
 }
 ```
 
+Hiện wallet-service chưa trả `type`, `instance`, `traceId` và `errors`.
+
 ### 3.1 Bảng mã HTTP
 
 | HTTP | Khi nào |
@@ -130,6 +132,8 @@ Content-Type: application/problem+json
 
 | `code` | HTTP | Ý nghĩa |
 |---|---|---|
+| `UNAUTHENTICATED` | 401 | Thiếu token, hoặc token sai hay hết hạn |
+| `ACCESS_DENIED` | 403 | Token đúng nhưng không có role cần thiết |
 | `VALIDATION_ERROR` | 400 | Dữ liệu không hợp lệ (chi tiết nằm trong `errors[]`) |
 | `IDEMPOTENCY_KEY_MISSING` | 400 | Thiếu header `Idempotency-Key` |
 | `IDEMPOTENCY_KEY_REUSED` | 422 | Cùng key nhưng payload khác |
@@ -138,7 +142,7 @@ Content-Type: application/problem+json
 | `INSUFFICIENT_FUNDS` | 422 | Không đủ số dư |
 | `SELF_TRANSFER_NOT_ALLOWED` | 422 | Tự chuyển cho mình (BR-06) |
 | `RECIPIENT_NOT_FOUND` | 422 | Không có người dùng nào với SĐT này (transaction-service tra qua user-service) |
-| `WALLET_NOT_FOUND` | 422 | Lệnh ghi sổ tới user có tồn tại nhưng chưa có ví. Ví được tạo bất đồng bộ sau onboarding (≤ 5 giây, FR-USR-01); không ghi bút toán nào. Tạm thời: caller gửi lại sau vài giây (§4.5). `GET /wallets/me` khi chưa có ví trả `404 RESOURCE_NOT_FOUND` |
+| `WALLET_NOT_FOUND` | 422 | Ghi sổ tới user chưa có ví. Tạm thời, gửi lại sau vài giây (§4.5) |
 | `WALLET_LOCKED` | 422 | Ví gửi hoặc nhận bị khóa (BR-08) |
 | `KYC_REQUIRED` | 422 | Cần KYC để rút tiền |
 | `PIN_NOT_SET` | 422 | Chưa thiết lập PIN |
@@ -149,7 +153,7 @@ Content-Type: application/problem+json
 | `PHONE_NUMBER_TAKEN` | 409 | SĐT đã được tài khoản khác đăng ký |
 | `INVALID_STATE_TRANSITION` | 409 | Ví dụ đảo giao dịch không ở trạng thái `COMPLETED`; hoàn tiền hoặc quyết toán một lệnh rút chưa được giữ tiền, hoặc đã kết thúc theo hướng kia |
 | `REVERSAL_WINDOW_EXPIRED` | 422 | Quá 30 ngày (BR-12) |
-| `DEPENDENCY_UNAVAILABLE` | 503 | Service phụ thuộc lỗi, hoặc ví đang bị posting khác khóa quá `lock_timeout`. Retry cùng request |
+| `DEPENDENCY_UNAVAILABLE` | 503 | Database hoặc service phụ thuộc không sẵn sàng, hoặc ví đang bị lệnh khác khóa quá lâu. Gửi lại đúng request đó |
 | `RESOURCE_NOT_FOUND` | 404 | Không có endpoint / tài nguyên, hoặc tài nguyên không thuộc về user |
 | `REQUEST_NOT_SUPPORTED` | 405, 406, 415 | Sai method, sai `Accept` / `Content-Type` |
 | `INTERNAL_ERROR` | 500 | Lỗi không mong đợi (chi tiết chỉ có trong log, tra theo `traceId`) |
@@ -179,7 +183,7 @@ Content-Type: application/json
 | Trường | Quy tắc |
 |---|---|
 | `recipientPhone` | Bắt buộc, E.164, regex `^\+84\d{9}$` |
-| `amount.amount` | Bắt buộc, số nguyên ≥ 1000 |
+| `amount.amount` | Bắt buộc, số nguyên > 0. Dưới 1.000 ₫ trả `AMOUNT_TOO_SMALL` |
 | `amount.currency` | `VND` |
 | `description` | Tùy chọn, ≤ 140 ký tự |
 | `pin` | Bắt buộc, 6 chữ số. **Không bao giờ được log** |
@@ -256,13 +260,15 @@ Client poll `GET /api/v1/transactions/{id}`.
       "createdAt": "2026-12-22T08:30:00Z"
     }
   ],
-  "nextCursor": "MjAyNi0xMi0yMlQwODozMDowMFp8MDE5My4uLg=="
+  "nextCursor": "MTI4"
 }
 ```
 
 ### 4.5 `POST /internal/postings` (nội bộ)
 
-Caller gửi **lệnh nghiệp vụ**, không gửi bút toán. wallet-service tự suy ra tài khoản nào bị trừ, tài khoản nào được cộng theo [SDD §3.2](../03-design/service-design.md#32-posting-rules). Nếu caller được gửi thẳng bút toán, một bug hay một service bị chiếm quyền có thể gửi "trừ tài khoản hệ thống, cộng ví tôi", tức là tự in tiền.
+Caller gửi **lệnh nghiệp vụ**, không gửi bút toán. wallet-service tự suy ra tài khoản nào bị trừ, tài khoản nào được cộng theo [SDD §3.2](../03-design/service-design.md#32-luật-ghi-sổ). Nếu caller được gửi thẳng bút toán, một bug hay một service bị chiếm quyền có thể gửi "trừ tài khoản hệ thống, cộng ví tôi", tức là tự in tiền.
+
+> Hiện mới có `POST` với `TRANSFER` và `TOPUP_CREDIT`, chưa có `fee`. Các loại lệnh khác, `fee` và `GET /internal/postings` là thiết kế, làm cùng luồng rút tiền.
 
 ```json
 {
@@ -282,8 +288,9 @@ Caller gửi **lệnh nghiệp vụ**, không gửi bút toán. wallet-service t
 | `ownerId` | User của lệnh: người gửi (`TRANSFER`), người được cộng tiền nạp (`TOPUP_CREDIT`), người rút (`WITHDRAW_HOLD` bị giữ tiền, `WITHDRAW_RELEASE` được trả lại, `WITHDRAW_SETTLE` là chủ lần giữ tiền được kết thúc) |
 | `counterpartyOwnerId` | Bắt buộc với `TRANSFER`, cấm với các loại khác. Khác `ownerId` (BR-06) |
 | `fee` | Không bắt buộc, không gửi nghĩa là 0. Chỉ `WITHDRAW_*` được có phí khác 0. `WITHDRAW_RELEASE`/`WITHDRAW_SETTLE` phải gửi đúng `amount` và `fee` như lúc `WITHDRAW_HOLD` |
-| `postingType` | `TRANSFER`, `TOPUP_CREDIT`, `WITHDRAW_HOLD`, `WITHDRAW_RELEASE`, `WITHDRAW_SETTLE`. `REVERSAL` chưa nhận (M4-14): trả `400 VALIDATION_ERROR` |
-| `description` | Tối đa 255 ký tự |
+| `postingType` | `TRANSFER`, `TOPUP_CREDIT`, `WITHDRAW_HOLD`, `WITHDRAW_RELEASE`, `WITHDRAW_SETTLE`. `REVERSAL` dùng cho admin đảo giao dịch, kèm `reversalOf` |
+| `amount.amount` | Số nguyên từ 1 tới 1.000.000.000.000.000 |
+| `description` | Tối đa 255 ký tự, không chứa ký tự NUL |
 
 - `201 Created`: lần đầu ghi sổ thành công. `200 OK`: đã ghi trước đó (idempotent replay), body giống hệt. Gửi lại với `description` khác vẫn là cùng lệnh.
 
@@ -302,12 +309,12 @@ Caller gửi **lệnh nghiệp vụ**, không gửi bút toán. wallet-service t
   }
   ```
 
-  Body là posting đã ghi (`PostingResult.transaction()`), không có `description`: đó là chữ của caller, caller đã có. `GET /internal/postings?referenceId=&postingType=` trả đúng body này, hoặc `404 RESOURCE_NOT_FOUND` nếu chưa ghi.
+  Body là posting đã ghi, không có `description`: đó là chữ của caller, caller đã có. `GET /internal/postings?referenceId=&postingType=` trả đúng body này, hoặc `404 RESOURCE_NOT_FOUND` nếu chưa ghi.
 - `400`: `VALIDATION_ERROR`, lệnh sai cấu trúc (kể cả `amount + fee` quá lớn), hoặc `WITHDRAW_RELEASE`/`WITHDRAW_SETTLE` khác ví, số tiền hay phí của `WITHDRAW_HOLD`.
 - `422`: `INSUFFICIENT_FUNDS`, `WALLET_LOCKED`, `SELF_TRANSFER_NOT_ALLOWED`, `IDEMPOTENCY_KEY_REUSED`. Không ghi bút toán nào, đừng gửi lại.
 - `422 WALLET_NOT_FOUND`: user có nhưng ví chưa được tạo xong (tạo bất đồng bộ, ≤ 5 giây, SDD §3.5). Không ghi gì. Khác các mã 422 ở trên, đây là trạng thái tạm thời: gửi lại **đúng** lệnh này sau vài giây. Với `TOPUP_CREDIT` thì bắt buộc gửi lại (BR-10).
 - `409`: `INVALID_STATE_TRANSITION`, kết thúc một lần rút chưa giữ tiền hoặc đã kết thúc theo hướng kia.
-- `503`: `DEPENDENCY_UNAVAILABLE`, ví đang bị khóa quá `lock_timeout`. Không ghi gì, gửi lại **đúng** lệnh này.
+- `503 DEPENDENCY_UNAVAILABLE` (ví đang bị khóa quá lâu, database không sẵn sàng), `500` hoặc hết giờ chờ: chưa chắc lệnh đã được ghi hay chưa. Gửi lại **đúng** lệnh này, hệ thống không ghi hai lần.
 
 ### 4.6 Webhook `POST /api/v1/payments/webhooks/simulator`
 

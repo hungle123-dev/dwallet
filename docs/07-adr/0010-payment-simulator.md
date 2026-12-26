@@ -9,7 +9,7 @@ Tích hợp cổng thanh toán thật (VNPay, MoMo) đòi hỏi tài khoản mer
 ## Quyết định
 - Viết `payment-simulator` (Spring Boot, nhỏ): trang checkout, webhook có ký HMAC, API payout, file đối soát.
 - Hỗ trợ **chaos flags**: tỉ lệ lỗi, độ trễ webhook, gửi webhook trùng, gửi lệch số tiền (cho đối soát).
-- payment-service giao tiếp qua `PaymentProviderPort`. Simulator chỉ là một adapter.
+- Mọi lời gọi tới cổng thanh toán nằm ở một chỗ trong payment-service, nên đổi cổng khác không ảnh hưởng phần còn lại.
 
 ## Các phương án đã cân nhắc
 | Phương án | Ưu | Nhược |
@@ -21,4 +21,4 @@ Tích hợp cổng thanh toán thật (VNPay, MoMo) đòi hỏi tài khoản mer
 
 ## Hệ quả
 - ➕ E2E và chaos test chạy hoàn toàn trong Docker Compose.
-- 📝 Giai đoạn Could: thêm `StripeTestModeAdapter` để chứng minh adapter thay thế được.
+- 📝 Giai đoạn Could: thêm Stripe test mode làm cổng thứ hai.

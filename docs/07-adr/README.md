@@ -11,8 +11,8 @@ ADR ghi lại **một** quyết định kiến trúc quan trọng: bối cảnh,
 | [0005](0005-transactional-outbox.md) | Transactional Outbox với polling relay | Accepted | 2026-12-22 |
 | [0006](0006-keycloak-for-identity.md) | Dùng Keycloak cho identity | Accepted | 2026-12-22 |
 | [0007](0007-sync-vs-async-communication.md) | Quy tắc chọn REST đồng bộ hay Kafka bất đồng bộ | Accepted | 2026-12-22 |
-| [0008](0008-hexagonal-architecture.md) | Hexagonal architecture bên trong mỗi service | Accepted | 2026-12-22 |
-| [0009](0009-pessimistic-locking-for-balances.md) | Pessimistic locking khi cập nhật số dư | Accepted | 2026-12-22 |
+| [0008](0008-hexagonal-architecture.md) | Hexagonal architecture bên trong mỗi service | Accepted | 2026-12-26 |
+| [0009](0009-pessimistic-locking-for-balances.md) | Pessimistic locking khi cập nhật số dư | Accepted | 2026-12-26 |
 | [0010](0010-payment-simulator.md) | Dùng payment simulator thay cổng thanh toán thật | Accepted | 2026-12-22 |
 
 ## Template

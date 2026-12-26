@@ -3,254 +3,151 @@
 | | |
 |---|---|
 | **Phiên bản** | 0.1 (Draft) |
-| **Cập nhật** | 2026-12-24 |
+| **Cập nhật** | 2026-12-26 |
 | **Liên quan** | [SAD](../02-architecture/architecture.md) · [Database](../04-data/database-design.md) · [API](../05-api/api-specification.md) · [Events](../06-events/event-catalog.md) |
 
 ---
 
 ## 1. Tổng quan
 
-Tài liệu mô tả thiết kế chi tiết của từng service: domain model, thuật toán chính, máy trạng thái và các luồng tuần tự. Trọng tâm nằm ở **wallet-service (Ledger)** và **transaction-service (Saga)**, vì đây là hai nơi quyết định tính đúng đắn của tiền.
+Tài liệu mô tả cách từng service xử lý nghiệp vụ: dữ liệu chính, luật, máy trạng thái và các luồng tuần tự. Trọng tâm nằm ở **wallet-service** (sổ cái) và **transaction-service** (điều phối giao dịch), vì đây là hai nơi quyết định tiền có đúng hay không.
 
 ---
 
-## 2. Value Object dùng chung: `Money`
+## 2. Biểu diễn tiền
 
-`record Money(long amount, Currency currency)` trong [`libs/common-core`](../../libs/common-core/src/main/java/com/dwallet/common/money/Money.java). Doc chỉ ghi luật; code là nguồn sự thật, để hai bên không lệch nhau.
-
-- Dùng `long` theo **minor unit** (VND: 1 = 1 đồng), không dùng `double` hay `float` ([ADR-0003](../07-adr/0003-double-entry-ledger.md)).
-- Không âm: constructor từ chối `amount < 0`, và `minus` ném lỗi nếu kết quả âm. Số dư được âm của tài khoản hệ thống vì vậy là `long`, không phải `Money` (§3.1).
-- `plus` dùng `Math.addExact`: tràn số thì ném lỗi, không âm thầm sai.
-- `plus`, `minus`, `compareTo` ném `IllegalArgumentException` khi khác currency.
-- JSON: `{"amount": 150000, "currency": "VND"}`.
+- Số tiền là **số nguyên** theo đơn vị nhỏ nhất (VND: 1 = 1 đồng), luôn đi kèm loại tiền: `{"amount": 150000, "currency": "VND"}`. Không dùng số thực ([ADR-0003](../07-adr/0003-double-entry-ledger.md)).
+- Số tiền của một lệnh phải lớn hơn 0; phí có thể bằng 0. Chỉ **số dư** của một số tài khoản hệ thống được âm (§3.1).
+- Phép cộng trừ bị tràn số phải báo lỗi, không được âm thầm ra kết quả sai.
+- Không cộng trừ hai số tiền khác loại tiền.
 
 ---
 
-## 3. wallet-service: Ledger
+## 3. wallet-service: Sổ cái
 
-### 3.1 Domain model
+### 3.1 Dữ liệu chính
 
 ```mermaid
 classDiagram
     class Account {
-        AccountId id
-        UserId ownerId  "null nếu là system"
-        AccountType type  "quyết định được âm hay không"
-        Currency currency
-        AccountStatus status
-        long balance
-        +withBalance(newBalance) Account
-        +isLocked()
+        id
+        ownerId "trống nếu là tài khoản hệ thống"
+        type
+        currency
+        status "ACTIVE / LOCKED"
+        balance
     }
     class LedgerTransaction {
-        LedgerTransactionId id
-        ReferenceId referenceId
-        PostingType postingType
-        Money amount  "chưa gồm phí"
-        Money fee
-        String description
-        Instant createdAt
-        List~Entry~ entries
-        +currency() Currency
+        id
+        referenceId "id giao dịch bên transaction-service"
+        postingType
+        amount "chưa gồm phí"
+        fee
+        reversalOf
+        description
+        createdAt
     }
-    class Entry {
-        UUID id
-        int lineNo
-        AccountId accountId
-        Direction direction
-        Money amount
-        long balanceAfter
+    class LedgerEntry {
+        lineNo
+        accountId
+        accountSeq
+        direction "DEBIT / CREDIT"
+        amount
+        balanceAfter
     }
-    LedgerTransaction "1" --> "2..*" Entry
-    Entry "*" --> "1" Account
+    LedgerTransaction "1" --> "2..*" LedgerEntry
+    LedgerEntry "*" --> "1" Account
 ```
 
-`Account` là record **không đổi được**: `Ledger.post` không sửa tài khoản truyền vào mà trả về `PostedTransaction(transaction, updatedAccounts)`, gồm posting đã ghi và các tài khoản với số dư mới. Nhờ vậy một posting bị từ chối không thể để lại số dư sửa dở, và nhìn chữ ký là biết cái gì thay đổi. Tầng persistence lưu đúng hai thứ đó. Code ở `wallet-service/.../domain/model` và `domain/service`.
-
-**Id có kiểu riêng.** `AccountId`, `UserId`, `ReferenceId`, `LedgerTransactionId` là record bọc `UUID`, để truyền nhầm id ví vào chỗ id user (hay ngược lại) không biên dịch được (G0.03 §6.3). `LedgerTransactionId` lộ ra API (`ledgerTransactionId`, API §4.5). Id của dòng bút toán (`Entry.id`) vẫn là `UUID`: đó là khóa kỹ thuật, chỉ được sinh ra rồi lưu, không được truyền làm tham số ở đâu.
-
-**Record tự kiểm.** Mỗi record của domain kiểm giá trị trong constructor, giống CHECK tương ứng trong schema: `Account` (ví user có chủ, tài khoản hệ thống thì không; loại không được âm thì số dư không âm), `Entry` (`lineNo ≥ 1`, `amount > 0`), `LedgerTransaction` (không thiếu trường, có ít nhất một dòng). `ownerId` của tài khoản hệ thống và `description` để trống là `null`, đúng như cột cho phép NULL; javadoc ghi rõ.
-
-**Currency** của `LedgerTransaction` lấy từ `amount`, không lưu thành trường riêng, để không có hai nguồn có thể lệch nhau. `Ledger.post` chưa kiểm currency của tài khoản có khớp currency của dòng: hệ thống mới có VND nên chưa viết được test cho trường hợp lệch. Thêm currency thứ hai thì phải thêm kiểm tra này.
-
-**Lệnh ghi sổ** là sealed interface `PostingCommand`, mỗi loại posting một record chỉ có đúng các trường loại đó cần (G0.03 §6.5):
-
-```mermaid
-classDiagram
-    class PostingCommand {
-        <<sealed interface>>
-        ReferenceId referenceId()
-        PostingType postingType()
-        Money amount()
-        Money fee()
-        String description()
-        List~UserId~ walletOwners()
-        +parse(...)$ PostingCommand
-    }
-    class Transfer {
-        UserId senderId
-        UserId receiverId
-    }
-    class TopupCredit {
-        UserId ownerId
-    }
-    class WithdrawHold {
-        UserId ownerId
-        Money fee
-    }
-    class WithdrawRelease {
-        UserId ownerId
-        Money fee
-    }
-    class WithdrawSettle {
-        UserId ownerId
-        Money fee
-    }
-    PostingCommand <|.. Transfer
-    PostingCommand <|.. TopupCredit
-    PostingCommand <|.. WithdrawHold
-    PostingCommand <|.. WithdrawRelease
-    PostingCommand <|.. WithdrawSettle
-```
-
-- Không tạo được lệnh sai hình dạng: chuyển khoản luôn có người nhận, chỉ lệnh rút có phí (`Transfer.fee()` và `TopupCredit.fee()` luôn là 0).
-- Constructor của mỗi record kiểm giá trị: `amount > 0` (INV-2), mô tả tối đa 255 ký tự (đếm code point như `VARCHAR` của PostgreSQL), người gửi khác người nhận (BR-06), và với lệnh rút thì `amount + fee` vừa `long` (tràn số là lệnh sai, `VALIDATION_ERROR`, không phải lỗi 500). Constructor là cách duy nhất có một lệnh, nên cầm một `PostingCommand` là chắc nó hợp lệ (G0.03 §6.2).
-- `PostingCommand.parse(...)` đọc lệnh dạng phẳng của API §4.5 thành đúng record. Đây là nơi duy nhất rẽ nhánh theo `postingType` caller gửi: thiếu trường bắt buộc, `counterpartyOwnerId` ở loại không phải `TRANSFER`, phí khác 0 ở `TRANSFER`/`TOPUP_CREDIT`, hay `REVERSAL` (chưa làm, M4-14) đều thành `VALIDATION_ERROR`. Phí không gửi nghĩa là 0.
-- Chưa có record cho `REVERSAL`: dòng bút toán của nó lấy từ posting gốc, không suy ra từ lệnh.
-
-**AccountType**
-| Type | Ý nghĩa | allowNegative |
+| Loại tài khoản | Ý nghĩa | Được âm |
 |---|---|---|
 | `USER_WALLET` | Ví của người dùng | ❌ (BR-01) |
-| `SYSTEM_TOPUP_SETTLEMENT` | Tiền nạp đang nằm ở payment provider | ✅ |
-| `SYSTEM_PAYOUT_SETTLEMENT` | Tiền chi hộ đã chuyển cho payment provider | ✅ |
+| `SYSTEM_TOPUP_SETTLEMENT` | Tiền nạp đang nằm ở cổng thanh toán | ✅ |
+| `SYSTEM_PAYOUT_SETTLEMENT` | Tiền chi hộ đã chuyển cho cổng thanh toán | ✅ |
 | `SYSTEM_WITHDRAW_SUSPENSE` | Tiền rút đang tạm giữ, chờ kết quả chi hộ | ❌ |
 | `SYSTEM_FEE_REVENUE` | Doanh thu phí | ❌ |
 
-Quyền "được âm" gắn với **loại** tài khoản (`AccountType`), không với từng tài khoản. DB không có cột `allow_negative`: CHECK `chk_accounts_non_negative` viết thẳng theo `account_type`, nên không thể có một tài khoản khai sai quyền này. Danh sách loại được âm trong enum và trong CHECK phải khớp nhau (`DomainMatchesSchemaIT`). Constructor của `Account` cũng giữ luật của CHECK `chk_accounts_owner` (ví user phải có chủ, tài khoản hệ thống thì không) và của `chk_accounts_non_negative`. `Ledger.post` kiểm số dư trước và báo `INSUFFICIENT_FUNDS`; constructor chỉ là lớp chặn bug.
+Quyền được âm gắn với **loại** tài khoản, không khai riêng cho từng tài khoản. Bốn tài khoản hệ thống được tạo sẵn khi khởi tạo database.
 
-System accounts được tạo bằng Flyway migration (seed data) với UUID cố định. Khóa/mở ví (admin) làm ở M4-15.
+**Quy ước dấu:** CREDIT làm **tăng** số dư, DEBIT làm **giảm** số dư, với mọi loại tài khoản. Vì vậy **tổng số dư của mọi tài khoản luôn bằng 0**, và đây là điều kiểm tra được.
 
-**Quy ước dấu:** CREDIT làm **tăng** `balance`, DEBIT làm **giảm** `balance`, áp dụng cho mọi loại account.
-Hệ quả: **tổng `balance` của toàn bộ account luôn bằng 0**. Đây là bất biến kiểm tra được.
+### 3.2 Luật ghi sổ
 
-### 3.2 Posting rules
-
-| PostingType | DEBIT | CREDIT | Do ai gọi |
+| Loại lệnh | DEBIT | CREDIT | Do ai gọi |
 |---|---|---|---|
 | `TRANSFER` | Ví người gửi: `amount` | Ví người nhận: `amount` | transaction-service (REST) |
-| `TOPUP_CREDIT` | `SYSTEM_TOPUP_SETTLEMENT`: `amount` | Ví user: `amount` | transaction-service (Kafka command) |
+| `TOPUP_CREDIT` | `SYSTEM_TOPUP_SETTLEMENT`: `amount` | Ví user: `amount` | transaction-service (Kafka) |
 | `WITHDRAW_HOLD` | Ví user: `amount + fee` | `SYSTEM_WITHDRAW_SUSPENSE`: `amount + fee` | transaction-service (REST) |
-| `WITHDRAW_RELEASE` | `SYSTEM_WITHDRAW_SUSPENSE`: `amount + fee` | Ví user: `amount + fee` | transaction-service (Kafka command), dùng làm compensation |
-| `WITHDRAW_SETTLE` | `SYSTEM_WITHDRAW_SUSPENSE`: `amount + fee` | `SYSTEM_PAYOUT_SETTLEMENT`: `amount`<br/>`SYSTEM_FEE_REVENUE`: `fee` | transaction-service (Kafka command) |
-| `REVERSAL` | Đảo chiều toàn bộ entry của posting gốc | | transaction-service (REST, admin) |
+| `WITHDRAW_RELEASE` | `SYSTEM_WITHDRAW_SUSPENSE`: `amount + fee` | Ví user: `amount + fee` | transaction-service (Kafka), để hoàn tiền |
+| `WITHDRAW_SETTLE` | `SYSTEM_WITHDRAW_SUSPENSE`: `amount + fee` | `SYSTEM_PAYOUT_SETTLEMENT`: `amount`<br/>`SYSTEM_FEE_REVENUE`: `fee` | transaction-service (Kafka) |
+| `REVERSAL` | Đảo chiều toàn bộ bút toán của lệnh gốc | | transaction-service (REST, admin) |
 
-Bảng trên nằm trong `PostingRules.linesFor`, một `switch` trên sealed `PostingCommand` không có `default`: thêm loại lệnh thì compiler chỉ ra chỗ phải sửa. Mọi luật khác phụ thuộc loại lệnh (replay, INV-8) cũng nằm trong `PostingRules`, nên use case không có `if` theo loại lệnh (G3.07 §7.2).
+Bên gọi chỉ gửi **lệnh nghiệp vụ**; wallet-service tự suy ra bút toán theo bảng trên. Phí bằng 0 thì không ghi dòng phí.
 
-**Ví bị khóa (BR-08) chặn loại posting nào:** khóa là trạng thái của ví, nhưng có bị chặn hay không tùy **loại posting**, nên luật nằm ở `PostingType.requiresActiveWallets()` và được `Ledger.post` kiểm.
+**Ví bị khóa (BR-08) chặn lệnh nào**
 
-| PostingType | Ví khóa | Lý do |
+| Loại lệnh | Khi ví khóa | Lý do |
 |---|---|---|
-| `TRANSFER` | ❌ chặn (cả gửi lẫn nhận) | User tự làm (BR-08) |
-| `WITHDRAW_HOLD` | ❌ chặn | User tự bắt đầu rút |
-| `TOPUP_CREDIT` | ✅ vẫn ghi | Cổng thanh toán đã thu tiền thật (BR-10). Không cho **bắt đầu** nạp khi ví khóa là việc của transaction-service lúc tạo giao dịch |
-| `WITHDRAW_RELEASE` | ✅ vẫn ghi | Bước bù không được thất bại, nếu không tiền kẹt trong `SYSTEM_WITHDRAW_SUSPENSE` |
-| `WITHDRAW_SETTLE` | ✅ (không đụng ví user) | Chỉ đụng tài khoản hệ thống |
-| `REVERSAL` | ✅ vẫn ghi | Admin phải sửa được sổ của ví khóa |
+| `TRANSFER` | ❌ Chặn cả gửi lẫn nhận | Người dùng tự làm |
+| `WITHDRAW_HOLD` | ❌ Chặn | Người dùng tự bắt đầu rút |
+| `TOPUP_CREDIT` | ✅ Vẫn ghi | Cổng thanh toán đã thu tiền (BR-10). Không cho **bắt đầu** nạp là việc của transaction-service |
+| `WITHDRAW_RELEASE` | ✅ Vẫn ghi | Hoàn tiền không được thất bại, nếu không tiền kẹt ở tài khoản tạm giữ |
+| `WITHDRAW_SETTLE` | ✅ Vẫn ghi | Chỉ đụng tài khoản hệ thống |
+| `REVERSAL` | ✅ Vẫn ghi | Admin phải sửa được sổ của ví khóa |
 
-**Phí bằng 0:** dòng 0 đồng vi phạm INV-2, nên `WITHDRAW_SETTLE` không phí chỉ có 2 dòng (SUSPENSE → PAYOUT). Mức phí 3.300 ₫ (BR-05) và mức tối thiểu 1.000 ₫ (BR-02) là chính sách sản phẩm, do transaction-service kiểm khi tạo giao dịch. wallet-service ghi đúng số tiền và phí trong lệnh, chỉ kiểm `amount > 0` và chặn phí ở loại không phải `WITHDRAW_*` (§3.1, `PostingCommand`).
-
-**Kết thúc một lần rút:** `WITHDRAW_RELEASE` và `WITHDRAW_SETTLE` chỉ hợp lệ khi đã có `WITHDRAW_HOLD` cùng `referenceId`, trừ từ **đúng** ví đó, với **đúng** số tiền và phí, và lần rút chưa kết thúc theo hướng kia (INV-8). Dòng bút toán của HOLD chỉ có tổng `amount + fee`, nên `ledger_transactions` lưu riêng `amount` và `fee` để so được từng phần. `SYSTEM_WITHDRAW_SUSPENSE` là quỹ chung, nên thiếu kiểm tra này thì một lệnh RELEASE không có HOLD sẽ lấy tiền đang giữ của người khác, còn RELEASE sau SETTLE sẽ hoàn tiền trong khi tiền đã ra ngân hàng.
+**Kết thúc một lần rút:** `WITHDRAW_RELEASE` và `WITHDRAW_SETTLE` chỉ hợp lệ khi đã có `WITHDRAW_HOLD` cùng `referenceId`, cùng ví, cùng số tiền và phí, và lần rút đó chưa kết thúc theo hướng kia. Tài khoản tạm giữ là quỹ chung, nên thiếu kiểm tra này thì một lệnh hoàn tiền sai có thể lấy tiền đang giữ của người khác.
 
 ### 3.3 Bất biến (Invariants)
 
-| ID | Bất biến | Thực thi tại |
+| ID | Bất biến | Bảo vệ bởi |
 |---|---|---|
-| INV-1 | Mỗi `LedgerTransaction`: Σ DEBIT = Σ CREDIT | Domain (`Ledger.post`) |
-| INV-2 | Mỗi entry: `amount > 0` | Domain + DB `CHECK` |
-| INV-3 | `USER_WALLET.balance ≥ 0` (và mọi loại không được âm) | Domain + DB `CHECK (account_type IN ('SYSTEM_TOPUP_SETTLEMENT', 'SYSTEM_PAYOUT_SETTLEMENT') OR balance >= 0)` |
-| INV-4 | `account.balance` = Σ CREDIT − Σ DEBIT của account đó | Job đối soát (FR-REC-02) |
-| INV-5 | Σ `balance` mọi account = 0 | Job đối soát |
-| INV-6 | `(reference_id, posting_type)` là duy nhất, nên mỗi lệnh chỉ ghi sổ đúng một lần | DB `UNIQUE` |
-| INV-7 | Entry không bị UPDATE/DELETE | Không có API nào. DB: trigger `forbid_ledger_mutation` chặn `UPDATE`/`DELETE`/`TRUNCATE`. `REVOKE` có tác dụng khi tách role ở M5-13 (với role sở hữu bảng thì REVOKE vô nghĩa) |
-| INV-8 | Mỗi lần rút có tối đa một `WITHDRAW_HOLD` và tối đa **một** posting kết thúc (`RELEASE` **hoặc** `SETTLE`), cùng ví, số tiền và phí với HOLD | Domain (`PostingRules.requireAllowedAfter`), kiểm sau khi khóa `SUSPENSE` |
+| INV-1 | Mỗi giao dịch sổ cái: Σ DEBIT = Σ CREDIT | Code ghi sổ, job kiểm tra |
+| INV-2 | Mỗi bút toán: `amount > 0` | Code ghi sổ + ràng buộc DB |
+| INV-3 | Ví người dùng, tài khoản tạm giữ và doanh thu phí không âm | Code ghi sổ + ràng buộc DB |
+| INV-4 | Số dư = Σ CREDIT − Σ DEBIT của tài khoản đó | Job kiểm tra (FR-REC-02) |
+| INV-5 | Tổng số dư mọi tài khoản = 0 | Job kiểm tra (FR-REC-02) |
+| INV-6 | `(referenceId, postingType)` là duy nhất | Ràng buộc DB |
+| INV-7 | Bút toán không bị sửa hay xóa | Không có API nào; trigger DB chặn |
+| INV-8 | Mỗi lần rút có tối đa một `HOLD` và tối đa một lệnh kết thúc (`RELEASE` **hoặc** `SETTLE`), khớp ví, số tiền và phí | Code ghi sổ, kiểm sau khi khóa |
 
-### 3.4 Thuật toán Posting
+### 3.4 Các bước ghi sổ
 
-Toàn bộ lệnh chạy trong **một** transaction, trong `PostingService.post` (`@Transactional(isolation = READ_COMMITTED)`: ghi rõ dù là mặc định của PostgreSQL, vì lập luận "khóa rồi mới đọc" bên dưới cần nó). `PostingService` chỉ điều phối: đọc và ghi qua port, mọi quyết định nghiệp vụ là của `PostingRules` và `Ledger` (G3.07 §7.2). Ghi sổ **không bao giờ tạo ví** (xem §3.5). Lệnh tới đây đã hợp lệ, vì mỗi record `PostingCommand` tự kiểm trong constructor (§3.1).
+Toàn bộ chạy trong **một** DB transaction:
 
-```text
-PostingResult PostingService.post(cmd):          // @Transactional: MỘT transaction
-  try:
-    wallets  = findWallets(cmd)                  // ví của cmd.walletOwners(); chỉ đọc, chưa khóa
-                                                 //   thiếu ví → WALLET_NOT_FOUND
-    lines    = PostingRules.linesFor(cmd, wallets)   // bảng §3.2; caller KHÔNG gửi bút toán thô
+1. Từ loại lệnh, xác định các tài khoản liên quan (§3.2).
+2. **Khóa** các tài khoản đó, luôn theo thứ tự `id` tăng dần. Thiếu ví thì trả `WALLET_NOT_FOUND`.
+3. Đọc các lệnh đã ghi cùng `referenceId`.
+   - Trùng cả loại lệnh lẫn nội dung: trả lại kết quả cũ, không ghi gì.
+   - Trùng loại lệnh nhưng khác nội dung: `IDEMPOTENCY_KEY_REUSED`. Khác mỗi `description` thì vẫn là cùng lệnh.
+4. Với `RELEASE` và `SETTLE`: kiểm INV-8.
+5. Kiểm ví bị khóa (`WALLET_LOCKED`) và số dư (`INSUFFICIENT_FUNDS`).
+6. Ghi giao dịch, bút toán, và số dư mới.
 
-    locked   = accounts.lockForPosting(ids của lines)
-               // SELECT ... WHERE id IN (:ids) ORDER BY id FOR NO KEY UPDATE
-               // mọi posting khóa theo cùng thứ tự id → không chờ vòng tròn (deadlock)
-               // thiếu dòng nào → IllegalStateException (bug hoặc seed hỏng, 500)
-    recorded = ledger.findPostings(cmd.referenceId)   // đọc SAU khi khóa (xem dưới)
+**Vì sao theo thứ tự này**
 
-    replay   = PostingRules.replayOf(cmd, wallets, lines, recorded)
-               // cùng (referenceId, postingType), cùng amount, fee, dòng bút toán và chủ lệnh → kết quả cũ
-               //   (SETTLE không có ví user trong dòng: so với ví đã bị trừ ở HOLD)
-               // cùng khóa nhưng khác lệnh → IDEMPOTENCY_KEY_REUSED; khác description vẫn là cùng lệnh
-    if replay: return PostingResult.replayed(replay)
+- **Khóa trước, đọc sau.** Hai lệnh giống nhau chạy cùng lúc thì lệnh sau chờ lệnh đầu xong, rồi mới đọc và thấy kết quả đã ghi. Đọc trước khi khóa thì `RELEASE` và `SETTLE` chạy song song có thể cùng được ghi: tiền vừa hoàn về ví, vừa ra ngân hàng. Số dư cũng chỉ được đọc bằng chính câu lệnh khóa.
+- **Khóa theo `id`** để A chuyển cho B và B chuyển cho A cùng lúc không khóa chéo nhau ([ADR-0009](../07-adr/0009-pessimistic-locking-for-balances.md)).
+- **Ràng buộc duy nhất ở DB** chặn trường hợp còn lại: hai lệnh khác nhau dùng chung `referenceId` trên các tài khoản khác nhau. Lệnh sau bị từ chối với `IDEMPOTENCY_KEY_REUSED`.
 
-    PostingRules.requireAllowedAfter(cmd, wallets, recorded)
-               // INV-8, chỉ RELEASE/SETTLE: chưa có HOLD, hoặc đã kết thúc theo hướng kia
-               //   → INVALID_STATE_TRANSITION (409); khác ví, số tiền, phí của HOLD → VALIDATION_ERROR (400)
-
-    posted   = Ledger.post(cmd, lines, locked, ids, now)   // domain thuần, all-or-nothing
-               // thứ tự kiểm: lỗi lập trình → ví khóa trên mọi dòng → số dư cộng dồn qua từng dòng
-    save(posted)
-               // INSERT ledger_transactions ... ON CONFLICT (reference_id, posting_type) DO NOTHING
-               //   chèn 0 dòng → IDEMPOTENCY_KEY_REUSED (xem dưới)
-               // INSERT ledger_entries; UPDATE accounts SET balance, version = version + 1
-    return PostingResult.posted(posted.transaction)
-  catch PessimisticLockingFailureException:      // lock_timeout 2s hoặc deadlock, nơi DUY NHẤT bắt lỗi
-    DEPENDENCY_UNAVAILABLE (503): không ghi gì, caller gửi lại ĐÚNG lệnh này (an toàn vì idempotent)
-```
-
-**Vì sao đọc posting đã ghi sau khi khóa.** Hai lệnh giống hệt nhau khóa cùng tài khoản, nên lệnh sau phải chờ lệnh đầu commit, rồi mới đọc và thấy posting của lệnh đầu (TC-LED-05). HOLD, RELEASE và SETTLE của cùng lần rút đều khóa `SYSTEM_WITHDRAW_SUSPENSE`, nên cũng xếp hàng như vậy. Nếu đọc trước khi khóa, RELEASE và SETTLE chạy song song cùng thấy "mới có HOLD" và cùng được ghi: tiền vừa hoàn về ví vừa ra ngân hàng. IT `shouldCloseEachWithdrawalOnlyOnceWhenReleaseAndSettleRace` bắt đúng lỗi này.
-
-**Vì sao một transaction là đủ, không cần đọc lại trong transaction mới.** Hai lệnh **giống hệt nhau** luôn khóa cùng các tài khoản, nên chúng xếp hàng ở bước khóa. Lệnh sau chỉ chạy tiếp khi lệnh đầu đã commit, và câu đọc posting đã ghi (READ COMMITTED: mỗi câu lệnh thấy dữ liệu đã commit mới nhất) thấy posting của lệnh đầu. Chỉ hai lệnh cùng `(referenceId, postingType)` mà **khác hẳn tài khoản** mới lọt qua bước khóa cùng lúc. Lệnh sau tới `INSERT ... ON CONFLICT` thì chờ lệnh đầu trên unique `uq_ledger_tx_reference`. Lệnh đầu commit thì chèn 0 dòng. Vì khác tài khoản nên chắc chắn đó là một lệnh khác, và câu trả lời luôn là `IDEMPOTENCY_KEY_REUSED`: không có gì cần đọc lại. Dùng `ON CONFLICT DO NOTHING` thay vì bắt lỗi unique, nên không có exception nào làm PostgreSQL hủy transaction.
-
-**Khóa và ghi bằng SQL tường minh (`JdbcClient`), không qua entity JPA.** `findWallets` đọc ví qua JPA, nên entity ví nằm lại trong persistence context với số dư đọc lúc **chưa khóa**. Nếu câu khóa trả về entity, Hibernate trả lại chính object cũ đó, không lấy số dư mới của dòng vừa khóa: trừ tiền trên số dư cũ là mất cập nhật. Câu khóa trả thẳng `Account` của domain. JPA chỉ dùng để đọc (tìm ví, đọc posting đã ghi), và để kiểm schema lúc khởi động (`ddl-auto=validate`). Entity đó vẫn nằm trong persistence context tới hết transaction với số dư cũ: code nào sau này đọc lại ví bằng JPA trong cùng transaction (ví dụ consumer M4-06 dựng event) phải đọc bằng SQL hoặc `refresh`.
-
-**`version` bảo vệ được gì.** Câu UPDATE số dư tăng `version` nhưng **không** kiểm nó (`WHERE id = :id`): bên trong ghi sổ, khóa dòng đã đủ, không có ai sửa xen vào. Tăng `version` để một chỗ khác ghi tài khoản bằng entity JPA đọc từ trước (`@Version` cũ) sẽ thất bại thay vì đè số dư (`AccountPersistenceAdapterIT`). Hiện chưa có chỗ nào ghi tài khoản bằng JPA.
-
-**Lỗi khóa phải được dịch đúng.** Từ Spring 6, `JdbcTemplate` mặc định dịch lỗi theo lớp exception. Driver PostgreSQL chỉ ném `PSQLException`, nên hết `lock_timeout` (SQLSTATE 55P03) thành `UncategorizedSQLException`. `config/JdbcConfig` đặt `SQLErrorCodeSQLExceptionTranslator`: bảng mã lỗi của Spring biết 55P03 và deadlock (40P01) là `PessimisticLockingFailureException`. Cả hai đường có IT: ví bị giữ khóa quá 2s, và một transaction khác khóa hai ví theo thứ tự ngược làm ghi sổ bị chọn làm nạn nhân deadlock.
-
-**Lưới an toàn của kết nối** (`connection-init-sql`, G4.06 §9.3): `lock_timeout = 2s`, `statement_timeout = 5s` (lớn hơn `lock_timeout`, để chờ khóa luôn báo đúng là lỗi khóa), `idle_in_transaction_session_timeout = 10s` (session mở transaction rồi bỏ đó không giữ khóa mãi). `DatabaseSessionIT` kiểm cả ba.
-
-**Thời gian** lấy từ bean `Clock`, cắt tới micro giây (độ chính xác của `TIMESTAMPTZ`), để kết quả trả về lần đầu giống hệt kết quả đọc lại khi replay.
-
-**Vì sao khóa bi quan (`FOR NO KEY UPDATE`) mà không dùng optimistic lock?** Xem [ADR-0009](../07-adr/0009-pessimistic-locking-for-balances.md). Tóm lại: với ví bị ghi đồng thời nhiều, optimistic lock gây retry storm. Pessimistic lock, khóa theo thứ tự cố định và giữ transaction ngắn, cho kết quả dễ đoán hơn.
-
-**Kết quả thất bại nghiệp vụ** (không đủ tiền, ví khóa, kết thúc lần rút sai) **không** ghi bút toán. wallet-service trả lỗi kèm mã lỗi (`400`/`409`/`422`, API §4.5). transaction-service ghi nhận `FAILED`.
+Chờ khóa quá lâu, bị deadlock hoặc mất kết nối database thì trả `503 DEPENDENCY_UNAVAILABLE`; bên gọi gửi lại đúng lệnh đó và không bị ghi hai lần. Lệnh bị từ chối vì lý do nghiệp vụ cũng không ghi bút toán nào.
 
 ### 3.5 Tạo ví
-- **Nơi duy nhất tạo ví** là `OpenWalletUseCase.open(ownerId, currency)`. Ghi sổ (§3.4) không bao giờ tự tạo ví: tạo ví cho một id bất kỳ sẽ sinh ví "ma", và tiền chuyển nhầm sẽ chui vào đó.
-- Luồng: user onboarding (user-service) → outbox `UserRegistered` trên `user.events.v1` → wallet-service consume → `OpenWalletUseCase` tạo `USER_WALLET` (VND, `ACTIVE`, balance 0) → outbox `WalletCreated`, cùng một DB transaction.
-- Idempotent hai lớp: bảng `processed_events` (event bị gửi lặp) và `INSERT ... ON CONFLICT DO NOTHING` trên unique index `(owner_id, currency) WHERE account_type = 'USER_WALLET'` (hai bản tới song song).
-- `OpenWalletService.open`: tạo `Account.openUserWallet` (`ACTIVE`, số dư 0), `INSERT ... ON CONFLICT (owner_id, currency) WHERE account_type = 'USER_WALLET' DO NOTHING`, rồi **luôn SELECT lại** và trả ví đọc được. Không trả thẳng ví vừa tạo trong bộ nhớ: nếu owner đã có ví thì ví đó chưa bao giờ được lưu.
-  - Conflict target ghi rõ để chỉ bỏ qua đúng trường hợp "đã có ví". `ON CONFLICT DO NOTHING` trơn sẽ nuốt im lặng cả các vi phạm unique khác.
-  - Hai request song song: request sau chờ khóa trên unique index tới khi request đầu kết thúc. Request đầu commit thì INSERT sau không làm gì, và câu SELECT kế tiếp (READ COMMITTED, mỗi câu lệnh thấy dữ liệu đã commit mới nhất) đọc được ví đó. Request đầu rollback thì INSERT sau tạo ví của nó.
-  - Không dùng "SELECT, chưa có thì INSERT": hai request cùng thấy "chưa có", request sau vi phạm unique và PostgreSQL hủy cả transaction của nó. Không dùng `DO UPDATE ... RETURNING`: UPDATE ví không cần thiết, tăng `version`.
-- Ví được tạo bất đồng bộ, chậm nhất 5 giây (FR-USR-01). Trong khoảng đó, `GET /wallets/me` trả `404 RESOURCE_NOT_FOUND` (tài nguyên chưa có, client thử lại sau vài giây) và posting tới ví này trả `422 WALLET_NOT_FOUND` (lệnh nghiệp vụ bị từ chối, không ghi bút toán). Khác các lỗi 422 khác, đây là trạng thái **tạm thời**: caller gửi lại đúng lệnh sau vài giây. Với `TOPUP_CREDIT` thì bắt buộc gửi lại, vì cổng thanh toán đã thu tiền (BR-10).
+
+- Luồng: onboarding ở user-service → event `UserRegistered` → wallet-service tạo ví VND, `ACTIVE`, số dư 0 → event `WalletCreated`.
+- Mỗi user có đúng một ví cho mỗi loại tiền, bảo vệ bằng ràng buộc duy nhất ở DB. Nhận event trùng thì không tạo ví thứ hai và không phát lại event.
+- **Ghi sổ không bao giờ tự tạo ví.** Nếu không, tiền gửi nhầm id sẽ chui vào một ví không có chủ.
+- Ví có sau tối đa 5 giây (FR-USR-01). Trong lúc chờ, xem ví trả `404 RESOURCE_NOT_FOUND`, còn ghi sổ trả `422 WALLET_NOT_FOUND`; bên gọi gửi lại sau vài giây.
 
 ### 3.6 Sao kê
-- Đọc `ledger_entries` JOIN `ledger_transactions` theo `account_id`, sắp xếp `(created_at DESC, id DESC)`.
-- `created_at` lấy từ đồng hồ của instance đã ghi. Chạy nhiều instance mà đồng hồ lệch nhau thì hai posting liên tiếp trên cùng ví có thể có thứ tự `created_at` ngược với thứ tự ghi thật (chuỗi `balance_after`). Một instance (hiện tại) thì không có chuyện này. M2-14 quyết định cách xử lý trước khi chạy nhiều instance: lấy giờ của DB lúc ghi, hoặc thêm số thứ tự theo từng tài khoản.
-- Phân trang **keyset/cursor**: cursor = base64(`createdAt|id`), không dùng `OFFSET`.
+
+- Mỗi bút toán có số thứ tự tăng dần **theo từng tài khoản** (`accountSeq`), cấp trong lúc đang giữ khóa. Sao kê sắp theo số này, mới nhất trước, nên thứ tự luôn đúng kể cả khi đồng hồ các instance lệch nhau.
+- Phân trang bằng cursor dựng từ `accountSeq`, không dùng `OFFSET`: có giao dịch mới thì trang sau cũng không bị lặp hay sót dòng.
 
 ---
 
-## 4. transaction-service: Saga Orchestrator
+## 4. transaction-service: Điều phối giao dịch
 
-### 4.1 Domain model
+### 4.1 Dữ liệu chính
 
 ```mermaid
 classDiagram
@@ -268,7 +165,6 @@ classDiagram
         String failureCode
         Instant expiresAt
         long version
-        +transitionTo(status, reason)
     }
     class TransactionStatusHistory {
         UUID id
@@ -285,7 +181,7 @@ classDiagram
     Transaction "1" --> "*" TransactionStatusHistory
 ```
 
-Mọi chuyển trạng thái đi qua `Transaction.transitionTo()`. Phương thức này kiểm tra **bảng chuyển hợp lệ** và ném `IllegalStateTransitionException` nếu chuyển sai, đồng thời ghi `TransactionStatusHistory`.
+Mọi lần đổi trạng thái đều được kiểm theo **bảng chuyển hợp lệ** ở §4.2; chuyển sai thì báo lỗi. Mỗi lần đổi ghi thêm một dòng lịch sử.
 
 ### 4.2 Máy trạng thái
 
@@ -389,6 +285,7 @@ Giao dịch `FAILED` thì `releaseLimit` trả lại hạn mức (compensation b
   1. Retry tối đa 3 lần với **cùng `referenceId`**. wallet-service idempotent nên an toàn.
   2. Vẫn lỗi thì giữ `PROCESSING`, trả `202 Accepted` cho client.
   3. **RecoveryJob** (mỗi 1 phút) quét giao dịch ở trạng thái trung gian quá 5 phút, gọi `GET /internal/postings?referenceId=&postingType=` để hỏi kết quả, rồi tiếp tục hoặc kết thúc saga.
+- Circuit breaker đang mở thì lệnh chưa hề được gửi đi: trả `503 DEPENDENCY_UNAVAILABLE` ngay, không tạo giao dịch.
 - Topup ở `AWAITING_PAYMENT` quá `expiresAt` thì `EXPIRED` (ExpiryJob).
 - Chạy nhiều instance: job dùng **ShedLock** (hoặc `SELECT ... FOR UPDATE SKIP LOCKED`) để không xử lý trùng.
 
@@ -402,37 +299,29 @@ Giao dịch `FAILED` thì `releaseLimit` trả lại hạn mức (compensation b
 
 ## 5. user-service
 
-| Thành phần | Thiết kế |
+| Chức năng | Thiết kế |
 |---|---|
-| Onboarding | `POST /api/v1/users/me/onboarding`: tạo `users` từ claim JWT (`sub`, `email`, `phone_number`). Idempotent theo `sub`. Outbox `UserRegistered`. |
-| PIN | Hash bằng **BCrypt (cost 12)** hoặc Argon2id. Bảng `transaction_pins(failed_attempts, locked_until)`. Verify qua `POST /internal/users/{id}/pin/verify`. Cập nhật counter trong transaction có `FOR UPDATE`. |
-| KYC (giả lập) | Nộp hồ sơ → `PENDING`. `KycSimulatorJob` sau 10 giây chuyển `VERIFIED` (CCCD 12 số) hoặc `REJECTED`. Outbox `KycStatusChanged`. Lưu số CCCD **mã hóa** (AES-GCM) và hash để tra trùng. |
-| Lookup SĐT | `GET /api/v1/users/lookup?phone=` trả `{userId, maskedName}`. Rate limit 10 lần/phút/user. |
+| Onboarding | `POST /api/v1/users/me/onboarding` tạo hồ sơ từ thông tin trong token (`sub`, `email`, `phone_number`), rồi phát `UserRegistered`. Gọi lại không tạo thêm. |
+| PIN | Chỉ lưu mã băm chậm (BCrypt). Đếm số lần sai và khóa 30 phút sau 5 lần (BR-07). Bộ đếm được cập nhật khi đang khóa dòng, và lần nhập sai vẫn được lưu dù request trả lỗi. |
+| KYC (giả lập) | Nộp hồ sơ → `PENDING`. Sau 10 giây chuyển `VERIFIED` (CCCD 12 số) hoặc `REJECTED`, rồi phát `KycStatusChanged`. Số CCCD được mã hóa, kèm một mã băm để tra trùng. |
+| Tra cứu SĐT | `GET /api/v1/users/lookup?phone=` trả tên đã che. Giới hạn 10 lần/phút/user. |
 
 ---
 
 ## 6. payment-service
 
-### 6.1 Provider adapter (Port & Adapter)
+### 6.1 Tích hợp cổng thanh toán
 
-```java
-public interface PaymentProviderPort {
-    CheckoutSession createCheckout(PaymentRequest req);        // nạp tiền
-    PayoutAck requestPayout(PayoutRequest req);                // rút tiền
-    WebhookEvent parseAndVerify(String rawBody, Map<String,String> headers); // ném InvalidSignatureException
-    ReconciliationFile fetchSettlementReport(LocalDate date);
-}
-```
-- MVP: `SimulatorPaymentAdapter`. Sau này có thể thêm `StripeTestModeAdapter` mà không đổi domain.
+payment-service cần bốn thao tác từ cổng thanh toán: tạo phiên thanh toán (nạp), gửi lệnh chi hộ (rút), kiểm chữ ký webhook, và lấy file đối soát theo ngày. Bản đầu tiên làm việc với payment-simulator ([ADR-0010](../07-adr/0010-payment-simulator.md)).
 
 ### 6.2 Webhook
-1. Nhận raw body (không deserialize trước), verify `X-Signature = HMAC-SHA256(secret, timestamp + "." + body)` và `X-Timestamp` lệch ≤ 5 phút (chống replay).
+1. Nhận raw body (không deserialize trước), kiểm header `X-Signature` (HMAC-SHA256 trên thời điểm gửi và body, [API §4.6](../05-api/api-specification.md#46-webhook-post-apiv1paymentswebhookssimulator)). Lệch quá 5 phút thì từ chối, để chống gửi lại.
 2. Lưu `webhook_events(provider_event_id UNIQUE, raw_payload)`. Event trùng thì trả `200` ngay.
 3. Cập nhật `payments.status` và outbox `PaymentSucceeded` / `PaymentFailed`, **trong cùng một transaction**.
 4. Trả `200` nhanh (< 1s). Xử lý nặng làm sau bất đồng bộ.
 
 ### 6.3 Đối soát (FR-REC-01)
-`ReconciliationJob` (01:00 VN) tải file settlement của simulator, so khớp theo `provider_ref` với `payments`, sinh `reconciliation_reports` + `reconciliation_items(MATCHED | MISSING_INTERNAL | MISSING_PROVIDER | AMOUNT_MISMATCH)`.
+`ReconciliationJob` (01:00 VN) tải file settlement của simulator, so khớp theo `provider_ref` với `payments`, sinh `reconciliation_reports` + `reconciliation_items(MATCHED | MISSING_INTERNAL | MISSING_PROVIDER | AMOUNT_MISMATCH | STATUS_MISMATCH)`.
 
 ### 6.4 payment-simulator
 - `GET /checkout/{sessionId}`: trang HTML có nút **Pay** / **Fail**.
@@ -532,6 +421,7 @@ sequenceDiagram
     TS->>TS: tx → FUNDS_HELD, outbox RequestPayout
     TS-->>U: 202 {status: FUNDS_HELD}
     TS--)K: RequestPayout
+    TS->>TS: tx → PAYOUT_PENDING
     K--)PS: RequestPayout
     PS->>PS: gọi simulator payout
     PS--)K: PayoutFailed {reason: BANK_ACCOUNT_INVALID}
@@ -547,26 +437,10 @@ sequenceDiagram
 
 ---
 
-## 9. Outbox relay và Inbox (dùng chung, `libs/common-messaging`)
+## 9. Gửi và nhận event
 
-```text
-OutboxRelay (@Scheduled mỗi 500ms, mỗi instance):
-    BEGIN
-    rows = SELECT * FROM outbox WHERE published_at IS NULL
-           ORDER BY created_at LIMIT 100 FOR UPDATE SKIP LOCKED
-    for r in rows: kafka.send(r.topic, key=r.aggregateId, value=r.payload, headers=r.headers).get()
-    UPDATE outbox SET published_at = now() WHERE id IN (...)
-    COMMIT
-```
-- Gửi Kafka xong mà crash trước khi COMMIT thì lần sau gửi lại, dẫn tới **trùng lặp**. Điều này chấp nhận được vì consumer idempotent.
-- Producer: `acks=all`, `enable.idempotence=true`.
-- Job dọn outbox: xóa bản ghi đã publish quá 7 ngày.
+**Gửi (outbox).** Service ghi event vào bảng `outbox` trong cùng transaction với dữ liệu nghiệp vụ. Một job chạy mỗi 500 ms đọc các event chưa gửi, gửi lên Kafka rồi đánh dấu đã gửi. Nhiều instance chạy job cùng lúc thì mỗi instance lấy một phần khác nhau (`FOR UPDATE SKIP LOCKED`). Event đã gửi được xóa sau 7 ngày.
 
-```text
-Inbox (consumer):
-    @Transactional
-    handle(event):
-        if processedEvents.exists(event.eventId, consumerName): return   // trùng thì bỏ qua
-        ... xử lý nghiệp vụ ...
-        processedEvents.insert(event.eventId, consumerName)
-```
+**Nhận (inbox).** Service xử lý event và ghi `eventId` vào bảng `processed_events` trong cùng một transaction. Gặp lại `eventId` đã có thì bỏ qua.
+
+Job có thể gửi xong rồi crash trước khi đánh dấu, nên event có thể bị gửi hai lần. Bên nhận đã chống trùng nên không sao ([ADR-0005](../07-adr/0005-transactional-outbox.md)).

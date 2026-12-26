@@ -1,25 +1,24 @@
 # ADR-0008: Hexagonal architecture bên trong mỗi service
 
 - **Trạng thái:** Accepted
-- **Ngày:** 2026-12-22
+- **Ngày:** 2026-12-26
 
 ## Bối cảnh
-Logic tiền tệ (posting, state machine, hạn mức) cần được unit test kỹ, nhanh, không cần Spring context hay DB. Kiến trúc layered truyền thống (controller → service → repository) thường để domain lệ thuộc vào JPA entity và annotation của framework.
+Luật ghi sổ, máy trạng thái và hạn mức là phần quan trọng nhất của dự án, và cần test được mà không phải chạy database hay web server. Mỗi service cũng nhận việc từ nhiều phía (REST, Kafka) và gọi ra nhiều phía (database, service khác, cổng thanh toán). Các service cần chung một khuôn để đọc một service là hiểu các service còn lại.
 
 ## Quyết định
-- Mỗi service theo **Ports & Adapters**: `domain` (thuần Java) ← `application` (use case, transaction) ← `adapter` (web, messaging, persistence, client).
-- JPA entity tách khỏi domain model, map viết tay ở adapter persistence (method `toDomain`, constructor từ domain).
-- Quy tắc phụ thuộc được kiểm tra tự động bằng **ArchUnit** trong CI.
-- Với service rất mỏng (notification, gateway) được phép đơn giản hóa thành layered.
+- Mỗi service theo Hexagonal Architecture, dựa trên [hexagonal-architecture-template](https://github.com/kamilmazurek/hexagonal-architecture-template) của Kamil Mazurek. Chi tiết và những chỗ khác template: [Cấu trúc source code](../02-architecture/source-structure.md).
+- `application` chứa nghiệp vụ và chỉ biết các **port** (interface). `infrastructure` chứa **adapter** nối port với REST, database, Kafka và service khác.
+- Dùng Lombok để giảm code lặp, Spring Data JPA để truy cập database, OpenAPI để sinh interface và DTO của API.
 
 ## Các phương án đã cân nhắc
 | Phương án | Ưu | Nhược |
 |---|---|---|
-| Layered truyền thống | Quen thuộc, ít code | Domain dính chặt vào framework, khó unit test |
-| **Hexagonal** | Domain test được độc lập, dễ thay adapter (ví dụ đổi payment provider) | Nhiều class và mapper hơn |
-| Clean Architecture đầy đủ | Rất tách bạch | Quá nặng cho quy mô dự án |
+| Phân lớp (controller → service → repository) | Ít file nhất, quen thuộc | Nghiệp vụ dính vào JPA entity |
+| **Hexagonal theo template có sẵn** | Nghiệp vụ test riêng được, đổi cổng thanh toán không đụng nghiệp vụ, có mẫu chạy được để đối chiếu | Nhiều file hơn, phải đổi qua lại giữa DTO, model và entity |
+| Clean Architecture đầy đủ | Tách bạch nhất | Quá nặng cho quy mô dự án |
 
 ## Hệ quả
-- ➕ Domain test chạy trong vài mili-giây, coverage cao dễ đạt.
-- ➕ Thay `SimulatorPaymentAdapter` bằng `StripeAdapter` mà không đụng domain.
-- ➖ Boilerplate mapping. Giảm bằng Java records; map viết tay để đọc thẳng được, không có code sinh ẩn.
+- ➕ Mọi service có cùng cấu trúc và cùng đường đi của một request.
+- ➖ Thêm một trường dữ liệu phải sửa ở API, model và entity.
+- 📝 api-gateway không có nghiệp vụ nên không theo khuôn này.

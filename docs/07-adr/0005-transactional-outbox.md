@@ -12,7 +12,6 @@ Vấn đề **dual-write**: service cần cập nhật DB **và** publish event 
 - Ghi event vào bảng `outbox` **trong cùng DB transaction** với dữ liệu nghiệp vụ.
 - **Polling relay** (`@Scheduled`, 500ms) đọc `outbox` bằng `FOR UPDATE SKIP LOCKED`, publish lên Kafka, rồi đánh dấu `published_at`.
 - Đảm bảo **at-least-once**. Consumer khử trùng bằng `processed_events` (inbox).
-- Đóng gói trong `libs/common-messaging` để mọi service dùng chung.
 
 ## Các phương án đã cân nhắc
 | Phương án | Ưu | Nhược |
@@ -26,4 +25,4 @@ Vấn đề **dual-write**: service cần cập nhật DB **và** publish event 
 - ➕ Không mất event, không có event "ma".
 - ➖ Event có thể bị trùng, nên consumer phải idempotent (đã là quy tắc bắt buộc).
 - ➖ Thứ tự chỉ đảm bảo theo `aggregate_id` (Kafka key).
-- 📝 Lộ trình: M4 có thể thay polling bằng Debezium, coi như một bài tập nâng cấp.
+- 📝 Hướng nâng cấp: có thể thay polling bằng Debezium.

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Phiên bản** | 0.1 (Draft) |
-| **Cập nhật** | 2026-12-22 |
+| **Cập nhật** | 2026-12-26 |
 | **Broker** | Apache Kafka (KRaft) |
 | **Đặc tả máy đọc được** | (Có thể bổ sung) AsyncAPI 3.0 tại `docs/06-events/asyncapi.yaml` |
 
@@ -76,7 +76,7 @@ public record EventEnvelope<T>(
 | eventType | Khi nào | Payload |
 |---|---|---|
 | `UserRegistered` | Onboarding thành công | `{ userId, email, phoneNumber, fullName }` |
-| `KycStatusChanged` | KYC được duyệt hoặc từ chối | `{ userId, oldStatus, newStatus, reason }` |
+| `KycStatusChanged` | KYC được duyệt hoặc từ chối | `{ userId, email, oldStatus, newStatus, reason }` |
 
 ### 4.2 `wallet.events.v1`
 
@@ -101,7 +101,7 @@ Các trường mang cùng nghĩa với lệnh REST ([API §4.5](../05-api/api-sp
 
 | Command | `code` có thể có |
 |---|---|
-| `CreditWallet` | `VALIDATION_ERROR`, `IDEMPOTENCY_KEY_REUSED`. `WALLET_NOT_FOUND` là tạm thời (ví đang được tạo): consumer gửi lại theo retry topic thay vì phát `Rejected`, vì tiền nạp đã thu (BR-10, M4-06) |
+| `CreditWallet` | `VALIDATION_ERROR`, `IDEMPOTENCY_KEY_REUSED`. `WALLET_NOT_FOUND` là tạm thời (ví đang được tạo): consumer gửi lại theo retry topic thay vì phát `Rejected`, vì tiền nạp đã thu (BR-10) |
 | `SettleWithdrawal`, `ReleaseFunds` | `INVALID_STATE_TRANSITION` (chưa giữ tiền, hoặc đã kết thúc theo hướng kia), `VALIDATION_ERROR` (khác ví, số tiền hoặc phí của HOLD), `IDEMPOTENCY_KEY_REUSED` |
 
 `SettleWithdrawal` và `ReleaseFunds` phải mang đúng `amount` và `fee` như lúc giữ tiền (`WITHDRAW_HOLD`): wallet-service đối chiếu với bản HOLD và từ chối nếu lệch hoặc nếu lần rút đã kết thúc (SDD §3.2, INV-8).
@@ -122,7 +122,7 @@ Phản hồi của command: `WalletPostingCompleted` hoặc `WalletPostingReject
 
 | Type | Topic | Payload |
 |---|---|---|
-| `RequestPayout` | commands | `{ transactionId, amount, currency, bankAccount: {bankCode, accountNumber, accountName} }` |
+| `RequestPayout` | commands | `{ transactionId, amount, currency, bankAccount: {bankCode, accountNumberEncrypted, accountName} }`. Số tài khoản mã hóa AES-256-GCM |
 | `PaymentSucceeded` | events | `{ transactionId, paymentId, providerRef, amount, currency }` |
 | `PaymentFailed` | events | `{ transactionId, paymentId, reason }` |
 | `PayoutSucceeded` | events | `{ transactionId, paymentId, providerRef, amount }` |
@@ -144,8 +144,4 @@ Khi chuyển `.v1` sang `.v2`: producer publish song song cả hai topic, consum
 
 ## 6. Xử lý DLT
 
-1. Có message trong DLT thì alert `KafkaDltNotEmpty` bật.
-2. Người vận hành xem message bằng Kafka UI, xác định nguyên nhân (bug hay dữ liệu xấu).
-3. Sửa bug và deploy, sau đó **replay** message từ DLT về topic gốc bằng script `infra/scripts/replay-dlt.sh`. Replay an toàn vì consumer idempotent.
-
-Xem runbook: [Deployment & Operations §7](../10-operations/deployment-and-operations.md#7-runbooks).
+Làm theo runbook RB-03 trong [Deployment & Operations §7](../10-operations/deployment-and-operations.md#7-runbooks).

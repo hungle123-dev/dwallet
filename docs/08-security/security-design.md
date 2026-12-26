@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Phiên bản** | 0.1 (Draft) |
-| **Cập nhật** | 2026-12-24 |
+| **Cập nhật** | 2026-12-26 |
 | **Tham chiếu** | OWASP API Security Top 10 (2023), STRIDE |
 
 ---
@@ -54,27 +54,25 @@ Nguyên tắc **Zero-trust nhẹ**: service **không tin** gateway một cách m
 | Admin | Role `ADMIN`. Nên bật MFA (OTP) trong Keycloak |
 
 **Quy tắc authorization (chống BOLA, API1:2023):**
-- `userId` **luôn** lấy từ `SecurityContext` (claim `sub`), **không bao giờ** từ path hay body ở API của user.
-- Truy vấn tài nguyên luôn kèm điều kiện sở hữu: `findByIdAndUserId(id, currentUserId)`.
+- `userId` **luôn** lấy từ token (claim `sub`), **không bao giờ** từ path hay body ở API của user.
+- Truy vấn tài nguyên luôn kèm điều kiện sở hữu của user đang đăng nhập.
 - Không tìm thấy, hoặc không thuộc về user, đều trả `404` để không tiết lộ là tài nguyên có tồn tại.
 - `/internal/**`: gateway trả `404`, service yêu cầu `ROLE_INTERNAL_SERVICE`.
 - `/api/v1/admin/**`: yêu cầu `ROLE_ADMIN`.
 
-Luật mặc định của mọi service đặt ở một chỗ dùng chung (`DwalletSecurity.applyDefaults` trong `libs/common-security`), dạng rút gọn:
+**Quyền mặc định của mọi service**
 
-```java
-rules
-    .requestMatchers("/actuator/health/**", "/actuator/info", "/actuator/prometheus").permitAll()
-    .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll();
-serviceRules.customize(rules);   // luật riêng của service, xét trước (ví dụ webhook)
-rules
-    .requestMatchers("/internal/**").hasRole("INTERNAL_SERVICE")
-    .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
-    .requestMatchers("/api/**").hasRole("USER")
-    .anyRequest().denyAll();     // đường dẫn không khai báo thì bị chặn, không mặc định cho USER
-```
+| Đường dẫn | Ai được gọi |
+|---|---|
+| `/actuator/health`, `/actuator/prometheus` | Không cần token |
+| Tài liệu API (Swagger) | Không cần token. Không liệt kê `/internal/**` |
+| `/api/v1/payments/webhooks/**` | Không cần token, kiểm bằng chữ ký HMAC |
+| `/internal/**` | `INTERNAL_SERVICE` |
+| `/api/v1/admin/**` | `ADMIN` |
+| `/api/**` | `USER` |
+| Mọi đường dẫn khác | Chặn |
 
-JWT phải được kiểm `aud`, nếu không token của client khác trong cùng realm cũng được nhận (M2-44). `/v3/api-docs` không được liệt kê `/internal/**` (M2-15). Client `dwallet-web` bật password grant (`directAccessGrantsEnabled`) **chỉ để dev** lấy token bằng `infra/scripts/get-token.sh`; luồng thật của người dùng là Authorization Code + PKCE (ADR-0006).
+Service kiểm cả `aud` của token, để token cấp cho ứng dụng khác trong cùng realm không dùng được ở đây. Người dùng đăng nhập bằng Authorization Code + PKCE; cách lấy token bằng mật khẩu chỉ bật ở môi trường dev.
 
 ## 4. Bảo vệ dữ liệu
 
@@ -83,7 +81,7 @@ JWT phải được kiểm `aud`, nếu không token của client khác trong c�
 | Mật khẩu | Do Keycloak quản lý (PBKDF2/Argon2) |
 | PIN | BCrypt cost 12. Sai 5 lần khóa 30 phút. So sánh constant-time (do BCrypt đảm bảo) |
 | Số CCCD | AES-256-GCM (key từ env / Vault) + HMAC-SHA256 để tra trùng |
-| Số tài khoản ngân hàng | Chỉ lưu dạng đã che (`******6789`) ở transaction-service. Bản đầy đủ chỉ nằm trong payment-service, có mã hóa |
+| Số tài khoản ngân hàng | Database chỉ lưu dạng đã che (`******6789`). Số đầy đủ chỉ đi trong lệnh `RequestPayout`, mã hóa AES-256-GCM (kể cả trong outbox và Kafka); payment-service giải mã lúc gọi cổng thanh toán |
 | Truyền tải | TLS ở edge. Mạng nội bộ chạy plain trong local, mTLS là hướng mở rộng (service mesh) |
 | Log | **Masking filter** (Logback): `pin`, `password`, `token`, `authorization`, `idNumber`, `accountNumber` → `***` |
 
@@ -107,7 +105,7 @@ JWT phải được kiểm `aud`, nếu không token của client khác trong c�
 | **S**poofing | Gọi trực tiếp `/internal/postings` | Gateway chặn. Service yêu cầu role `INTERNAL_SERVICE`. Network policy |
 | **T**ampering | Sửa số tiền trong request đã gửi lại với cùng key | `request_hash`, khác hash thì trả `IDEMPOTENCY_KEY_REUSED` |
 | **T**ampering | Sửa bút toán trong DB | Trigger append-only, quyền DB tối thiểu, job kiểm bất biến |
-| **R**epudiation | User chối đã chuyển tiền | Ghi nhận PIN verified, traceId, IP, user-agent trong history. Ledger bất biến |
+| **R**epudiation | User chối đã chuyển tiền | Chỉ tạo giao dịch khi PIN đúng, lưu lịch sử trạng thái. Sổ cái bất biến |
 | **R**epudiation | Admin đảo giao dịch không rõ lý do | `admin_audit_log` bắt buộc có `reason` |
 | **I**nformation disclosure | Dò SĐT để lấy tên người dùng | Tên đã che + rate limit |
 | **I**nformation disclosure | Xem giao dịch của người khác (BOLA) | Kiểm tra sở hữu, trả 404 |

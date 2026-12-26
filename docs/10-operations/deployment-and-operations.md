@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Phiên bản** | 0.1 (Draft) |
-| **Cập nhật** | 2026-12-24 |
+| **Cập nhật** | 2026-12-26 |
 
 ---
 
@@ -26,23 +26,23 @@
 | redis | `redis:7-alpine` | 6379 | |
 | keycloak | `quay.io/keycloak/keycloak` | 8180 | `--import-realm` |
 | mailpit | `axllent/mailpit` | 8025 (UI), 1025 (SMTP) | |
-| otel-collector | `otel/opentelemetry-collector-contrib` | 4317/4318 | M5-01 |
-| prometheus | `prom/prometheus` | 9090 | M5-01 |
-| tempo | `grafana/tempo` | 3200 | M5-01 |
-| loki | `grafana/loki` | 3100 | M5-01 |
-| grafana | `grafana/grafana` | 3000 | M5-01. Provision sẵn datasource và dashboard |
-| api-gateway … notification-service | build từ `services/*` | 8080–8085 | profile `apps` |
-| payment-simulator | build từ `services/*` | 8090 | M4-01 |
+| otel-collector | `otel/opentelemetry-collector-contrib` | 4317/4318 | Từ M5 |
+| prometheus | `prom/prometheus` | 9090 | Từ M5 |
+| tempo | `grafana/tempo` | 3200 | Từ M5 |
+| loki | `grafana/loki` | 3100 | Từ M5 |
+| grafana | `grafana/grafana` | 3000 | Từ M5. Provision sẵn datasource và dashboard |
+| api-gateway … notification-service | build từ source | 8080–8085 | profile `apps` |
+| payment-simulator | build từ source | 8090 | Từ M4 |
 
-> Ghi phiên bản image cụ thể (không dùng `latest`) trong `infra/docker-compose.yml` để build lặp lại được.
+> Ghi phiên bản image cụ thể (không dùng `latest`) trong `docker-compose.yml` để build lặp lại được.
 
 ## 3. Cấu hình
 
 | Nguồn | Ví dụ |
 |---|---|
-| `application.yml` | Giá trị mặc định chung |
-| `application-{profile}.yml` | Giá trị theo môi trường. Giá trị mặc định cho dev nằm ở `application-local.yml` (M2-45) |
-| Biến môi trường (ghi đè) | Ví dụ: `WALLET_DB_URL`, `WALLET_DB_USER`, `WALLET_DB_PASSWORD`, `KEYCLOAK_ISSUER_URI`, `KEYCLOAK_JWKS_URI`, `GATEWAY_PUBLIC_URL`, `SERVER_PORT`. Thêm theo task: DB của user/transaction và Kafka bootstrap (M2-40), `WEBHOOK_SECRET` (M4-04), `KYC_ENCRYPTION_KEY` (M4-08) |
+| `application.yaml` | Giá trị mặc định chung |
+| `application-{profile}.yaml` | Giá trị theo môi trường. Giá trị mặc định cho dev nằm ở `application-local.yaml` |
+| Biến môi trường (ghi đè) | Ví dụ: `WALLET_DB_URL`, `WALLET_DB_USER`, `WALLET_DB_PASSWORD`, `KEYCLOAK_ISSUER_URI`, `KEYCLOAK_JWKS_URI`, `GATEWAY_PUBLIC_URL`, `SERVER_PORT`, `WEBHOOK_SECRET`, `KYC_ENCRYPTION_KEY`, `BANK_ACCOUNT_ENCRYPTION_KEY`. Thiếu biến bắt buộc thì service dừng ngay lúc khởi động |
 | `.env` (gitignored) | Secret cho Docker Compose. Mẫu ở `.env.example` |
 
 Cấu hình nghiệp vụ được externalize (không hard-code):
@@ -65,9 +65,9 @@ dwallet:
 
 ```mermaid
 flowchart LR
-    A[Push / PR] --> B[Build + Unit test<br/>+ ArchUnit]
+    A[Push / PR] --> B[Build + Unit test]
     B --> C[Integration test<br/>Testcontainers]
-    C --> D[Static analysis<br/>SpotBugs, Spotless check]
+    C --> D[Static analysis<br/>SpotBugs]
     D --> E[Security scan<br/>Trivy, gitleaks]
     E --> F{branch = main?}
     F -- no --> G[PR status ✔]
@@ -77,7 +77,7 @@ flowchart LR
     J --> K[Deploy k8s<br/>Helm, optional]
 ```
 
-- **Path filter**: chỉ build service có thay đổi (`services/wallet-service/**`). Thay đổi trong `libs/**` thì build tất cả.
+- Chỉ build service có thay đổi. Phần dùng chung thay đổi thì build tất cả.
 - Cache Maven (`actions/setup-java` với `cache: maven`).
 - Image tag: `ghcr.io/<owner>/dwallet-<service>:<git-sha>` và `:main`.
 
@@ -140,20 +140,20 @@ flowchart LR
 ### RB-01: LedgerInvariantViolation 🔴
 1. **Dừng ghi sổ**: bật feature flag `dwallet.ledger.write-enabled=false`. P2P, nạp và rút trả `503`.
 2. Chạy các query ở [Database §2.3](../04-data/database-design.md#23-truy-vấn-kiểm-tra-bất-biến-dùng-trong-job-fr-rec-02) để xác định account hoặc transaction lệch.
-3. Dùng `traceId` của ledger tx lệch để truy vết trong Tempo và Loki.
-4. Sửa bằng **posting điều chỉnh** (có review của 2 người), **không** sửa trực tiếp bút toán.
+3. Dùng `reference_id` của ledger tx lệch (là id giao dịch) để truy vết trong Tempo và Loki.
+4. Tìm và sửa nguyên nhân, rồi sửa sổ bằng lệnh `REVERSAL` (có review của 2 người), **không** sửa trực tiếp bút toán.
 5. Viết postmortem.
 
 ### RB-02: TransactionsStuck
 1. Query: `SELECT id, type, status, updated_at FROM transactions WHERE status NOT IN (...) AND updated_at < now() - interval '15 minutes';`
 2. Kiểm tra RecoveryJob có chạy không (log, bảng `shedlock`).
 3. Kiểm tra service phụ thuộc (wallet, payment) và circuit breaker.
-4. Với từng tx: tra `GET /internal/postings?referenceId=` để biết sổ đã ghi chưa, rồi để RecoveryJob tiếp tục, hoặc xử lý thủ công qua admin API.
+4. Với từng tx: tra `GET /internal/postings?referenceId=&postingType=` để biết sổ đã ghi chưa, rồi để RecoveryJob tiếp tục, hoặc xử lý thủ công qua admin API.
 
 ### RB-03: KafkaDltNotEmpty
 1. Mở Kafka UI, xem message trong DLT và header `kafka_dlt-exception-message`.
 2. Phân loại: bug code (sửa và deploy) hay dữ liệu xấu (ghi nhận, bỏ qua có lý do).
-3. Replay: `infra/scripts/replay-dlt.sh <dlt-topic> <target-topic>`. Replay an toàn vì consumer idempotent.
+3. Replay: `scripts/replay-dlt.sh <dlt-topic> <target-topic>`. Replay an toàn vì consumer idempotent.
 
 ### RB-04: OutboxLagHigh
 1. Kiểm tra Kafka broker có sống không (`kafka-ui`, health của service).
@@ -171,7 +171,7 @@ flowchart LR
 
 | | Local / Demo | Hướng production |
 |---|---|---|
-| Backup | `pg_dump` hằng ngày bằng script `infra/scripts/backup.sh` | PITR (WAL archiving), snapshot |
+| Backup | `pg_dump` hằng ngày bằng script `scripts/backup.sh` | PITR (WAL archiving), snapshot |
 | RPO | 24h | ≤ 5 phút |
 | RTO | 1h | ≤ 30 phút |
 | Kiểm tra | Restore thử mỗi milestone | Diễn tập định kỳ |

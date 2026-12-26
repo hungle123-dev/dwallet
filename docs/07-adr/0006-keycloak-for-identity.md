@@ -7,7 +7,7 @@
 Hệ thống cần đăng ký, đăng nhập, refresh token, phân quyền theo role, token cho service-to-service, và có thể cả MFA. Tự viết phần này vừa tốn công vừa dễ có lỗ hổng bảo mật (lưu mật khẩu, quản lý session, ký token).
 
 ## Quyết định
-- Dùng **Keycloak** làm OIDC Identity Provider, realm `dwallet` được import từ `infra/keycloak/realm-export.json`.
+- Dùng **Keycloak** làm OIDC Identity Provider, realm `dwallet` được import từ `docker/keycloak/dwallet-realm.json`.
 - Client:
   - `dwallet-web` (public, Authorization Code + PKCE) cho người dùng
   - `transaction-service` (confidential, Client Credentials) cho lời gọi nội bộ

@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | **Phiên bản** | 0.1 (Draft) |
-| **Cập nhật** | 2026-12-24 |
-| **Mô hình mô tả** | C4 model (Context → Container → Component) + 4+1 views (rút gọn) |
+| **Cập nhật** | 2026-12-26 |
+| **Mô hình mô tả** | C4 model (Context → Container → Component) |
 
 ---
 
@@ -97,7 +97,7 @@ flowchart TB
     ns --> ndb
 
     us & ws & ts & ps -- "outbox → publish" --> kafka
-    kafka -- consume --> ws & ts & ns
+    kafka -- consume --> ws & ts & ps & ns
 ```
 
 ---
@@ -110,7 +110,7 @@ flowchart TB
 | **user-service** | 8081 | Hồ sơ, KYC (giả lập), PIN giao dịch, tra cứu SĐT | `user_db` | `user.events.v1` | |
 | **wallet-service** | 8082 | Ví, **sổ cái kế toán kép**, số dư, sao kê, khóa ví | `wallet_db` | `wallet.events.v1` | `user.events.v1`, `wallet.commands.v1` |
 | **transaction-service** | 8083 | Tiếp nhận giao dịch, idempotency, hạn mức, **máy trạng thái + saga orchestration**, reversal | `transaction_db` | `transaction.events.v1`, `wallet.commands.v1`, `payment.commands.v1` | `wallet.events.v1`, `payment.events.v1` |
-| **payment-service** | 8084 | Adapter cổng thanh toán, webhook, payout, đối soát | `payment_db` | `payment.events.v1` | `payment.commands.v1` |
+| **payment-service** | 8084 | Tích hợp cổng thanh toán, webhook, payout, đối soát | `payment_db` | `payment.events.v1` | `payment.commands.v1` |
 | **notification-service** | 8085 | Gửi email theo template, chống gửi trùng | `notification_db` | | `transaction.events.v1`, `user.events.v1` |
 | **payment-simulator** | 8090 | Giả lập cổng thanh toán: trang checkout, webhook, payout, file đối soát | in-memory/H2 | | |
 
@@ -164,83 +164,14 @@ flowchart LR
 | **Configuration** | Spring profiles (`local`, `docker`, `test`, `k8s`). Secrets qua biến môi trường, không commit. |
 | **Service discovery** | DNS của Docker Compose / Kubernetes Service. **Không** dùng Eureka cho đơn giản. |
 | **API versioning** | Theo URL: `/api/v1/...`. Event versioning theo tên topic `.v1` và trường `eventVersion`. |
-| **Time** | Lưu `TIMESTAMPTZ` UTC. Inject `java.time.Clock` để test được. |
-| **IDs** | UUID v7 (sắp xếp theo thời gian, thân thiện với B-tree index), sinh ở tầng ứng dụng. |
+| **Time** | Lưu `TIMESTAMPTZ` UTC. |
+| **IDs** | UUID v7 (sắp xếp theo thời gian, thân thiện với B-tree index). |
 | **Resilience** | Resilience4j: timeout, retry (exponential backoff + jitter), circuit breaker, bulkhead. |
 | **Rate limiting** | Gateway: Redis token bucket, theo `sub` và theo IP. |
 
 ---
 
-## 7. Kiến trúc bên trong mỗi service (C4 Level 3)
-
-Mỗi service theo **Hexagonal Architecture (Ports & Adapters)** ([ADR-0008](../07-adr/0008-hexagonal-architecture.md)):
-
-```
-com.dwallet.<service>
-├── domain/                 # Thuần Java, KHÔNG phụ thuộc Spring/JPA
-│   ├── model/              # Entity, Value Object, Aggregate (ví dụ Account, AccountId, PostingCommand)
-│   ├── service/            # Domain service thuần (ví dụ Ledger, PostingRules)
-│   ├── event/              # Domain event
-│   └── port/               # Interface: in (use case), out (repository, gateway)
-├── application/            # Use case implementation (ví dụ PostingService), ranh giới transaction
-├── adapter/
-│   ├── in/web/             # REST controller, request/response DTO, mapper
-│   ├── in/messaging/       # Kafka listener
-│   ├── out/persistence/    # JPA entity, Spring Data repository, adapter
-│   ├── out/messaging/      # Outbox writer, outbox relay
-│   └── out/client/         # REST client tới service khác
-└── config/                 # Spring config, security, beans
-```
-
-`Money`, `Currency`, `ErrorCode`, `DomainException`, `IdGenerator` nằm ở `libs/common-core` (shared kernel, Java thuần), domain của mọi service dùng chung.
-
-Quy tắc phụ thuộc, kiểm tra bằng **ArchUnit** trong CI (luật dùng chung `ArchitectureRules` trong `libs/common-test`, mỗi service khai trong `ArchitectureTest`):
-- `domain` không phụ thuộc `org.springframework..`, `jakarta.persistence..`, `org.hibernate..`, và cả `com.dwallet.common.web..`, `com.dwallet.common.security..` (dựng trên Spring: ArchUnit chỉ xét phụ thuộc trực tiếp, nên phải cấm cả lối gián tiếp này)
-- `domain` không dùng `double`/`float` (ADR-0003)
-- `domain` không phụ thuộc `application`, `adapter`, `config`
-- `application` không phụ thuộc `adapter`, và không tự dùng `org.springframework.jdbc..`, `org.springframework.data..`, JPA hay Hibernate: đọc ghi DB chỉ qua `domain.port.out`. Được dùng `org.springframework.transaction` và `org.springframework.dao`
-- `adapter.in` không phụ thuộc `application`, `adapter.out` hay `domain.port.out`: nó gọi use case qua `domain.port.in` (controller đọc thẳng repository là bỏ qua use case, G3.07 §6.2), và được dùng kiểu dữ liệu của domain (ví dụ `AccountId`)
-- `adapter.out` không phụ thuộc `application` hay `adapter.in`: nó chỉ cài đặt `domain.port.out`
-
-Port nằm trong `domain.port`, không trong `application.port` như một số tài liệu Hexagonal: mũi tên phụ thuộc vẫn chỉ đi vào trong. ADR-0008 chọn Hexagonal nhưng không nói port nằm ở package nào; đây là quyết định của tài liệu này. Driving port (`domain.port.in`) là interface dù mỗi use case chỉ có một cài đặt, vì adapter vào (controller, consumer Kafka) cần thay use case bằng bản giả khi test riêng adapter (G3.07 §4.4).
-
----
-
-## 8. Cấu trúc repository (monorepo)
-
-```
-dwallet/
-├── pom.xml                       # Parent POM: quản lý version, plugin
-├── libs/
-│   ├── common-core/              # Money, ErrorCode, DomainException, Problem Details, IdGenerator (UUIDv7)
-│   ├── common-messaging/         # Event envelope, Outbox (entity + relay), Inbox
-│   ├── common-security/          # Cấu hình Resource Server, util lấy userId
-│   └── common-test/              # Postgres Testcontainer dùng chung, luật ArchUnit
-├── services/
-│   ├── api-gateway/
-│   ├── user-service/
-│   ├── wallet-service/
-│   ├── transaction-service/
-│   ├── payment-service/
-│   ├── notification-service/
-│   └── payment-simulator/
-├── infra/
-│   ├── docker-compose.yml
-│   ├── keycloak/realm-export.json
-│   ├── grafana/ prometheus/ otel/
-│   └── k8s/helm/
-├── tests/
-│   ├── e2e/                      # RestAssured, chạy trên docker compose
-│   └── load/                     # k6 scripts
-├── docs/
-└── .github/workflows/
-```
-
-> ⚠️ Thư viện dùng chung (`libs/`) **chỉ chứa code hạ tầng**, không chứa domain model của service khác, để tránh *distributed monolith*.
-
----
-
-## 9. Deployment View
+## 7. Deployment View
 
 ```mermaid
 flowchart TB
@@ -277,7 +208,7 @@ Chi tiết: [Deployment & Operations](../10-operations/deployment-and-operations
 
 ---
 
-## 10. Tech Stack
+## 8. Tech Stack
 
 | Thành phần | Lựa chọn | Lý do |
 |---|---|---|
@@ -290,15 +221,14 @@ Chi tiết: [Deployment & Operations](../10-operations/deployment-and-operations
 | Cache / rate limit | Redis | Token bucket, cache tra cứu |
 | Identity | Keycloak | OIDC chuẩn, không tự viết auth ([ADR-0006](../07-adr/0006-keycloak-for-identity.md)) |
 | Resilience | Resilience4j | Tích hợp Spring Boot, có metrics |
-| API docs | springdoc-openapi | Sinh OpenAPI 3 từ code |
-| Mapping | Viết tay (method `toDomain` / constructor) | Ít class, đọc thẳng được, không có code sinh ẩn |
+| API | OpenAPI 3, openapi-generator, springdoc | Viết `api.yaml` trước, sinh interface và DTO từ đó |
 | Build | Maven (multi-module) | Phổ biến, dễ đọc |
-| Test | JUnit 6, AssertJ, Mockito, Testcontainers, ArchUnit, RestAssured, k6 | Xem [Test Strategy](../09-testing/test-strategy.md) |
+| Test | JUnit 6, AssertJ, Mockito, Testcontainers, RestAssured, k6 | Xem [Test Strategy](../09-testing/test-strategy.md) |
 | Observability | Micrometer, OpenTelemetry, Prometheus, Grafana, Tempo, Loki | Stack mở, chạy local được |
 
 ---
 
-## 11. Rủi ro và đánh đổi
+## 9. Rủi ro và đánh đổi
 
 | Rủi ro / đánh đổi | Tác động | Giảm thiểu |
 |---|---|---|
@@ -306,4 +236,4 @@ Chi tiết: [Deployment & Operations](../10-operations/deployment-and-operations
 | Pessimistic lock gây nghẽn ở ví "nóng" (nhiều người chuyển vào một ví) | Giảm throughput | Chấp nhận cho MVP. Hướng mở rộng: chia nhỏ tài khoản hệ thống (sharded system accounts) |
 | Sync REST tạo coupling theo thời gian (temporal coupling) | Wallet chết thì P2P chết | Đây là đánh đổi có chủ đích (P2P cần kết quả ngay). Thêm circuit breaker, trả lỗi rõ ràng |
 | Polling outbox relay có độ trễ | Event chậm 0,5–1 giây | Chấp nhận được. Có thể nâng lên Debezium CDC ([ADR-0005](../07-adr/0005-transactional-outbox.md)) |
-| Thư viện dùng chung gây coupling | Đổi lib thì phải build lại mọi service | Lib chỉ chứa hạ tầng, đánh version rõ ràng |
+| Code dùng chung gây coupling | Đổi phần chung thì phải build lại mọi service | Phần chung chỉ chứa kỹ thuật, không chứa nghiệp vụ của service nào |
