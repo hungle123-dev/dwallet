@@ -3,7 +3,6 @@ package com.dwallet.user.infrastructure.adapter.web;
 import com.dwallet.common.security.CurrentUser;
 import com.dwallet.user.api.model.PinChangeDTO;
 import com.dwallet.user.api.model.UserSummaryDTO;
-import com.dwallet.user.application.domain.model.UserSummary;
 import com.dwallet.user.application.port.PinWebPort;
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -23,14 +22,7 @@ public class PinWebAdapter {
     }
 
     public UserSummaryDTO verifyPin(UUID userId, String pin) {
-        return toDTO(port.verifyPin(userId, pin));
-    }
-
-    private UserSummaryDTO toDTO(UserSummary user) {
-        return new UserSummaryDTO()
-                .id(user.id())
-                .maskedName(user.maskedName())
-                .kycStatus(user.kycStatus().name());
+        return UserSummaryMapper.toDTO(port.verifyPin(userId, pin));
     }
 
 }

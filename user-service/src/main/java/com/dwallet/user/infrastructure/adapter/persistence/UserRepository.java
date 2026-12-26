@@ -6,12 +6,15 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
+import java.util.Optional;
 import java.util.UUID;
 
 @Repository
 public interface UserRepository extends JpaRepository<UserEntity, UUID> {
 
     boolean existsByPhoneNumber(String phoneNumber);
+
+    Optional<UserEntity> findByPhoneNumber(String phoneNumber);
 
     //không ghi gì nếu trùng id, email hoặc số điện thoại, kể cả với lệnh đang chạy cùng lúc
     @Modifying

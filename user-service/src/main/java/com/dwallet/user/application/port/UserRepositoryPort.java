@@ -16,6 +16,8 @@ public interface UserRepositoryPort {
      */
     boolean createIfAbsent(NewUser newUser);
 
+    Optional<User> readByPhoneNumber(String phoneNumber);
+
     //không làm gì nếu user chưa có hồ sơ
     void update(ProfileUpdate update);
 
