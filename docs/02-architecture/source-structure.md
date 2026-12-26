@@ -142,14 +142,14 @@ common/src/main/
 ├── java/com/dwallet/common/
 │   ├── exception/      # BusinessException, ApiExceptionHandler: đổi exception thành Problem Details
 │   ├── security/       # SecurityConfig: kiểm token; CurrentUser: user đang đăng nhập
-│   └── event/          # khung event, outbox, inbox (chưa có)
+│   └── event/          # EventEnvelope; outbox: Outbox, OutboxRelay; inbox (chưa có)
 └── resources/
     └── common.yaml     # cấu hình giống nhau ở mọi service
 ```
 
 Service dùng `common` ở hai chỗ, đều nhìn thấy được trong service đó:
 
-- `Application`: `@SpringBootApplication(scanBasePackages = {"com.dwallet.wallet", "com.dwallet.common"})`
+- `Application`: `@SpringBootApplication(scanBasePackages = {...})` liệt kê đúng những phần service dùng, ví dụ `com.dwallet.common.security`, `com.dwallet.common.event.outbox`
 - `application.yaml`: `spring.config.import: classpath:common.yaml`
 
 `common` chỉ chứa phần nhiều service cùng dùng. Nghiệp vụ của service nào nằm ở service đó.

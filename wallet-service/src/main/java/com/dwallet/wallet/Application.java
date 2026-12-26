@@ -6,7 +6,11 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 import static org.springframework.boot.SpringApplication.run;
 
-@SpringBootApplication(scanBasePackages = {"com.dwallet.wallet", "com.dwallet.common"})
+@SpringBootApplication(scanBasePackages = {
+        "com.dwallet.wallet",
+        "com.dwallet.common.exception",
+        "com.dwallet.common.security"
+})
 @OpenAPIDefinition(info = @Info(title = "Wallet API", version = "1.0.0"))
 public class Application {
 

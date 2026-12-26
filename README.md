@@ -63,7 +63,7 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/v1/users/me
 
 Trên Windows, chạy các lệnh này trong Git Bash. Dừng bằng `docker compose --profile apps down`, thêm `-v` để xóa cả dữ liệu.
 
-Muốn chạy một service trong IDE thì chỉ cần `docker compose up -d --wait` để có PostgreSQL và Keycloak. Các biến môi trường của service nằm ở [Deployment & Operations §3](docs/10-operations/deployment-and-operations.md#3-cấu-hình).
+Muốn chạy một service trong IDE thì chỉ cần `docker compose up -d --wait` để có PostgreSQL, Keycloak và Kafka. Các biến môi trường của service nằm ở [Deployment & Operations §3](docs/10-operations/deployment-and-operations.md#3-cấu-hình).
 
 ## Tài liệu
 

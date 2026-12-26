@@ -13,6 +13,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.util.List;
@@ -28,8 +29,11 @@ public abstract class AbstractIT {
 
     private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17.12-alpine");
 
+    protected static final KafkaContainer KAFKA = new KafkaContainer("apache/kafka:4.4.0");
+
     static {
         POSTGRES.start();
+        KAFKA.start();
     }
 
     @LocalServerPort
@@ -46,6 +50,7 @@ public abstract class AbstractIT {
         registry.add("USER_DB_URL", POSTGRES::getJdbcUrl);
         registry.add("USER_DB_USER", POSTGRES::getUsername);
         registry.add("USER_DB_PASSWORD", POSTGRES::getPassword);
+        registry.add("KAFKA_BOOTSTRAP_SERVERS", KAFKA::getBootstrapServers);
         registry.add("KEYCLOAK_ISSUER_URI", () -> "http://localhost/realms/test");
         registry.add("KEYCLOAK_JWKS_URI", () -> "http://localhost/realms/test/certs");
     }
