@@ -3,6 +3,8 @@ package com.dwallet.user.infrastructure.adapter.web;
 import com.dwallet.user.AbstractIT;
 import com.dwallet.user.application.domain.model.NewUser;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.util.Map;
 import java.util.UUID;
@@ -109,6 +111,18 @@ class UserControllerIT extends AbstractIT {
                 .then()
                 .statusCode(401)
                 .body("code", equalTo("UNAUTHENTICATED"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "USER, 403",
+            "ADMIN, 404"
+    })
+    void shouldAllowOnlyAdminOnAdminPaths(String role, int status) {
+        givenToken(role, newUser())
+                .get("/api/v1/admin/unknown")
+                .then()
+                .statusCode(status);
     }
 
     @Test

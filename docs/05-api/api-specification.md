@@ -109,7 +109,7 @@ Content-Type: application/problem+json
 }
 ```
 
-Hiện wallet-service chưa trả `type`, `instance`, `traceId` và `errors`.
+Hiện các service chưa trả `type`, `instance`, `traceId` và `errors`.
 
 ### 3.1 Bảng mã HTTP
 
