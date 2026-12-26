@@ -196,11 +196,10 @@ CREATE TABLE users (
     phone_number  VARCHAR(15)  NOT NULL UNIQUE,    -- E.164: +84xxxxxxxxx
     full_name     VARCHAR(100),
     date_of_birth DATE,
-    kyc_status    VARCHAR(20)  NOT NULL DEFAULT 'NONE'
+    kyc_status    VARCHAR(10)  NOT NULL DEFAULT 'NONE'
         CHECK (kyc_status IN ('NONE','PENDING','VERIFIED','REJECTED')),
     created_at    TIMESTAMPTZ  NOT NULL DEFAULT now(),
-    updated_at    TIMESTAMPTZ  NOT NULL DEFAULT now(),
-    version       BIGINT       NOT NULL DEFAULT 0
+    updated_at    TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
 
 CREATE TABLE kyc_submissions (

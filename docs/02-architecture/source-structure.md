@@ -10,7 +10,7 @@
 
 ## 1. Toàn dự án
 
-Đây là cấu trúc khi hoàn thành; hiện mới có `wallet-service/`, `common/`, `docker/`, `scripts/` và `docs/`.
+Đây là cấu trúc khi hoàn thành; hiện mới có `user-service/`, `wallet-service/`, `common/`, `docker/`, `scripts/` và `docs/`.
 
 ```
 dwallet/

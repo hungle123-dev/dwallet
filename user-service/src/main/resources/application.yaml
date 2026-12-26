@@ -1,0 +1,27 @@
+spring:
+  application:
+    name: user-service
+  config:
+    import: classpath:common.yaml
+  datasource:
+    url: ${USER_DB_URL}
+    username: ${USER_DB_USER}
+    password: ${USER_DB_PASSWORD}
+    hikari:
+      # Bên gọi chỉ chờ 3 giây: kết nối và mỗi khóa chờ tối đa 1 giây rồi báo lỗi để gửi lại.
+      connection-timeout: 1000
+      connection-init-sql: SET lock_timeout = '1s'
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+server:
+  port: 8081
+springdoc:
+  paths-to-exclude: /internal/**
+management:
+  endpoint:
+    health:
+      group:
+        readiness:
+          include: readinessState,db
