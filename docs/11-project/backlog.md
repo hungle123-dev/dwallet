@@ -77,7 +77,7 @@ Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mụ
 
 - [ ] Tracing xuyên REST và Kafka
 - [ ] Metric, dashboard và cảnh báo
-- [ ] Gateway: giới hạn tần suất (thêm Redis), `X-Request-Id`, CORS, gom Swagger
+- [ ] Gateway: giới hạn tần suất (thêm Redis), giới hạn body 64 KB, `X-Request-Id`, CORS, gom Swagger
 - [ ] Che dữ liệu nhạy cảm trong log
 - [ ] Tách user database chạy migration và user của ứng dụng
 - [ ] Bộ test bảo mật, chạy 2 instance wallet-service

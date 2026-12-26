@@ -231,6 +231,7 @@ flowchart LR
 
 ## 7. Ngoài phạm vi (Out of scope)
 
+- Xác minh số điện thoại bằng OTP. Hệ thống tin số người dùng tự khai khi đăng ký; ai khai trước thì giữ số đó.
 - Tiền thật, giấy phép trung gian thanh toán, tích hợp ngân hàng thật
 - Đa tiền tệ, quy đổi ngoại tệ
 - Thanh toán QR cho merchant, hóa đơn, nạp điện thoại
