@@ -24,6 +24,11 @@ public class UserRepositoryAdapter implements UserRepositoryPort {
     }
 
     @Override
+    public Optional<User> readByPhoneNumber(String phoneNumber) {
+        return repository.findByPhoneNumber(phoneNumber).map(this::toDomainObject);
+    }
+
+    @Override
     public boolean createIfAbsent(NewUser user) {
         if (repository.insertIfAbsent(user.id(), user.email(), user.phoneNumber(), user.fullName()) == 1) {
             return true;

@@ -4,6 +4,7 @@ import com.dwallet.user.application.domain.model.NewUser;
 import com.dwallet.user.application.domain.model.OnboardingResult;
 import com.dwallet.user.application.domain.model.ProfileUpdate;
 import com.dwallet.user.application.domain.model.User;
+import com.dwallet.user.application.domain.model.UserSummary;
 import com.dwallet.user.application.exception.InvalidDateOfBirthException;
 import com.dwallet.user.application.exception.NotOnboardedException;
 import com.dwallet.user.application.port.UserEventPort;
@@ -15,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -32,6 +34,11 @@ public class UserService implements UserWebPort {
     @Override
     public User read(UUID id) {
         return port.read(id).orElseThrow(NotOnboardedException::new);
+    }
+
+    @Override
+    public Optional<UserSummary> findByPhoneNumber(String phoneNumber) {
+        return port.readByPhoneNumber(phoneNumber).map(UserSummary::of);
     }
 
     @Override

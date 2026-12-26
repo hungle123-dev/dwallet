@@ -95,6 +95,10 @@ Tất cả yêu cầu role `ADMIN` và được ghi audit (FR-ADM-03).
 
 ---
 
+`GET /api/v1/users/lookup?phone=` (dấu `+` viết là `%2B`) trả `{ maskedName }`, không có ai thì `404`. `GET /internal/users?phone=` trả `{ id, maskedName, kycStatus }`. Tên đã che giữ từ đầu và từ cuối, che các từ giữa: `Nguyễn V*** A`; tên chỉ có hai từ thì che từ sau.
+
+---
+
 ## 3. Xử lý lỗi
 
 Theo **RFC 9457 Problem Details**, bổ sung trường `code` (mã nghiệp vụ ổn định, client dựa vào mã này để xử lý) và `traceId`.

@@ -108,6 +108,64 @@ paths:
           description: PIN is too easy to guess, or the current PIN is wrong
         '423':
           description: PIN is locked
+  /api/v1/users/lookup:
+    get:
+      operationId: lookUp
+      description: Returns the masked name of the user with this phone number
+      tags:
+        - users
+      parameters:
+        - name: phone
+          in: query
+          required: true
+          description: Vietnamese phone number, "+" written as %2B
+          schema:
+            type: string
+            pattern: '^\+84\d{9}$'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/recipientDTO'
+        '400':
+          description: Bad request
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Not allowed for this role
+        '404':
+          description: No user has this phone number
+  /internal/users:
+    get:
+      operationId: findUser
+      description: Returns the user with this phone number
+      tags:
+        - internal-users
+      parameters:
+        - name: phone
+          in: query
+          required: true
+          description: Vietnamese phone number, "+" written as %2B
+          schema:
+            type: string
+            pattern: '^\+84\d{9}$'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/userSummaryDTO'
+        '400':
+          description: Bad request
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Not allowed for this role
+        '404':
+          description: No user has this phone number
   /internal/users/{id}/pin/verify:
     post:
       operationId: verifyPin
@@ -167,6 +225,13 @@ components:
         pin:
           type: string
           pattern: '^[0-9]{6}$'
+    recipientDTO:
+      type: object
+      required:
+        - maskedName
+      properties:
+        maskedName:
+          type: string
     userSummaryDTO:
       type: object
       required:

@@ -1,5 +1,6 @@
 package com.dwallet.user.application.domain.service;
 
+import com.dwallet.user.application.domain.model.KycStatus;
 import com.dwallet.user.application.domain.model.NewUser;
 import com.dwallet.user.application.domain.model.ProfileUpdate;
 import com.dwallet.user.application.domain.model.User;
@@ -74,6 +75,16 @@ class UserServiceTest {
 
         assertEquals(user, service.update(update));
         verify(port).update(update);
+    }
+
+    @Test
+    void shouldFindUserByPhoneNumberWithMaskedName() {
+        var user = User.builder().id(UUID.randomUUID()).fullName("Nguyễn Văn An").kycStatus(KycStatus.NONE).build();
+        when(port.readByPhoneNumber("+84900000001")).thenReturn(Optional.of(user));
+
+        var found = service.findByPhoneNumber("+84900000001");
+
+        assertEquals("Nguyễn V*** An", found.orElseThrow().maskedName());
     }
 
     @Test

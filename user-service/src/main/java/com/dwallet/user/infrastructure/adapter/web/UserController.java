@@ -2,13 +2,16 @@ package com.dwallet.user.infrastructure.adapter.web;
 
 import com.dwallet.user.api.UsersApi;
 import com.dwallet.user.api.model.PinChangeDTO;
+import com.dwallet.user.api.model.RecipientDTO;
 import com.dwallet.user.api.model.ProfileUpdateDTO;
 import com.dwallet.user.api.model.UserDTO;
 import lombok.AllArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import static org.springframework.http.HttpStatus.CREATED;
+import static org.springframework.http.HttpStatus.NOT_FOUND;
 import static org.springframework.http.HttpStatus.OK;
 
 @RestController
@@ -33,6 +36,13 @@ public class UserController implements UsersApi {
     public ResponseEntity<Void> changeMyPin(PinChangeDTO request) {
         pinAdapter.changeMyPin(request);
         return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    public ResponseEntity<RecipientDTO> lookUp(String phone) {
+        return adapter.lookUp(phone)
+                .map(ResponseEntity::ok)
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "No user has this phone number"));
     }
 
     @Override
