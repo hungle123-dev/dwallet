@@ -1,0 +1,53 @@
+name: dwallet
+
+services:
+  postgres:
+    image: postgres:17.12-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      USER_DB_PASSWORD: ${USER_DB_PASSWORD:?}
+      WALLET_DB_PASSWORD: ${WALLET_DB_PASSWORD:?}
+      TRANSACTION_DB_PASSWORD: ${TRANSACTION_DB_PASSWORD:?}
+      PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - ./docker/postgres:/docker-entrypoint-initdb.d:ro
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      # Qua TCP, vì lúc đang chạy script khởi tạo PostgreSQL chỉ nghe ở socket.
+      test: pg_isready -h 127.0.0.1 -U postgres
+      interval: 5s
+      retries: 12
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?}
+      # Cố định địa chỉ, để token lấy từ đâu cũng có cùng "iss".
+      KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-8180}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      TRANSACTION_SERVICE_CLIENT_SECRET: ${TRANSACTION_SERVICE_CLIENT_SECRET:?}
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:?}
+    ports:
+      - "127.0.0.1:${KEYCLOAK_PORT:-8180}:8080"
+    volumes:
+      - ./docker/keycloak:/opt/keycloak/data/import:ro
+      - keycloak:/opt/keycloak/data
+    healthcheck:
+      # Image không có curl.
+      test: >-
+        exec 3<>/dev/tcp/127.0.0.1/9000
+        && printf 'GET /health/ready HTTP/1.0\r\n\r\n' >&3
+        && grep -q '"status": "UP"' <&3
+      interval: 5s
+      start_period: 60s
+      retries: 12
+
+volumes:
+  postgres:
+  keycloak:
