@@ -132,7 +132,7 @@ flowchart TB
 3. Mọi event được publish qua **Transactional Outbox** ([ADR-0005](../07-adr/0005-transactional-outbox.md)).
 4. Mọi consumer phải **idempotent** (bảng `processed_events`).
 5. Mọi lệnh ghi sổ gửi tới wallet-service đều mang `referenceId` duy nhất, nên **gọi lại bao nhiêu lần cũng an toàn**.
-6. Mọi lời gọi REST nội bộ phải có **timeout** (connect 1s, read 3s). Retry **chỉ** áp dụng cho lời gọi idempotent. Circuit breaker dùng Resilience4j.
+6. Mọi lời gọi REST nội bộ phải có **timeout** (kết nối 0,5 giây; đọc 1 giây với user-service, 2 giây với wallet-service). Retry **chỉ** áp dụng cho lời gọi idempotent. Circuit breaker dùng Resilience4j.
 7. Endpoint nội bộ có prefix `/internal/**`. Gateway **chặn** prefix này từ bên ngoài, và service yêu cầu token service-account (client credentials).
 
 ### 5.3 Mô hình nhất quán
@@ -140,14 +140,14 @@ flowchart TB
 ```mermaid
 flowchart LR
     subgraph strong [Strong consistency: 1 DB transaction]
-        A[Ghi bút toán + cập nhật số dư + ghi outbox]
+        A[Ghi bút toán + cập nhật số dư]
     end
     subgraph eventual [Eventual consistency: Saga]
         B[transaction state] --> C[wallet posting] --> D[payment payout] --> E[notification]
     end
 ```
 
-- **Bên trong wallet-service:** strong consistency. Một posting (mọi bút toán, cập nhật số dư, outbox) là **một** DB transaction.
+- **Bên trong wallet-service:** strong consistency. Một posting (mọi bút toán, cập nhật số dư) là **một** DB transaction.
 - **Giữa các service:** eventual consistency, điều phối bởi saga trong transaction-service ([ADR-0004](../07-adr/0004-saga-orchestration.md)).
 - **Chuyển P2P** chỉ cần một posting cục bộ trong wallet-service nên **không cần saga phức tạp**. Đây là quyết định có chủ đích để giảm rủi ro.
 
@@ -165,8 +165,8 @@ flowchart LR
 | **Service discovery** | DNS của Docker Compose / Kubernetes Service. **Không** dùng Eureka cho đơn giản. |
 | **API versioning** | Theo URL: `/api/v1/...`. Event versioning theo tên topic `.v1` và trường `eventVersion`. |
 | **Time** | Lưu `TIMESTAMPTZ` UTC. |
-| **IDs** | UUID v7 (sắp xếp theo thời gian, thân thiện với B-tree index). |
-| **Resilience** | Resilience4j: timeout, retry (exponential backoff + jitter), circuit breaker, bulkhead. |
+| **IDs** | UUID v7 (sắp xếp theo thời gian, thân thiện với B-tree index); riêng `eventId` là UUID ngẫu nhiên. |
+| **Resilience** | Resilience4j: timeout, retry (giãn cách tăng dần, lệch ngẫu nhiên), circuit breaker. |
 | **Rate limiting** | Gateway: Redis token bucket, theo `sub` và theo IP. |
 
 ---

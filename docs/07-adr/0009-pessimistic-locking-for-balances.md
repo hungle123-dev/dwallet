@@ -11,7 +11,7 @@ Nhiều request đồng thời có thể cùng sửa một ví, ví dụ hai l�
 - **Khóa theo thứ tự `id` tăng dần**, để A chuyển cho B và B chuyển cho A cùng lúc không bị deadlock.
 - Câu lệnh khóa là lần **đầu tiên** transaction đọc tài khoản. Đọc trước rồi mới khóa thì JPA có thể trả lại object cũ với số dư cũ.
 - Giữ transaction **ngắn**: không gọi REST hay Kafka trong lúc giữ khóa.
-- Chờ mỗi khóa tối đa 1 giây, vì bên gọi chỉ chờ 3 giây ([ADR-0007](0007-sync-vs-async-communication.md)). Quá hạn hoặc bị deadlock thì trả `503 DEPENDENCY_UNAVAILABLE`, không ghi gì; bên gọi gửi lại cùng `referenceId`.
+- Chờ mỗi khóa tối đa 1 giây, vì bên gọi chỉ chờ 2 giây ([ADR-0007](0007-sync-vs-async-communication.md)). Quá hạn hoặc bị deadlock thì trả `503 DEPENDENCY_UNAVAILABLE`, không ghi gì; bên gọi gửi lại cùng `referenceId`.
 - Ràng buộc số dư không âm ở DB là lớp bảo vệ cuối cùng.
 
 ## Các phương án đã cân nhắc

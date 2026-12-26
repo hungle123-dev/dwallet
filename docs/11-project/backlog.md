@@ -40,7 +40,7 @@ Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mụ
 
 - [x] Cập nhật họ tên, ngày sinh (FR-USR-02)
 - [x] Đặt, đổi và kiểm PIN, khóa sau 5 lần sai (FR-USR-03)
-- [x] Tra người nhận theo số điện thoại, tên đã che (FR-USR-05)
+- [x] Tra người nhận theo số điện thoại, tên đã che (FR-USR-05; giới hạn tần suất làm ở M5)
 
 **transaction-service**
 
@@ -76,7 +76,7 @@ Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mụ
 
 - [ ] Tracing xuyên REST và Kafka
 - [ ] Metric, dashboard và cảnh báo
-- [ ] Gateway: giới hạn tần suất (thêm Redis), giới hạn body 64 KB, `X-Request-Id`, CORS, gom Swagger
+- [ ] Gateway: giới hạn tần suất (thêm Redis; gồm tra số điện thoại và chuyển tiền, FR-USR-05), giới hạn body 64 KB, `X-Request-Id`, CORS, gom Swagger
 - [ ] Che dữ liệu nhạy cảm trong log
 - [ ] Tách user database chạy migration và user của ứng dụng
 - [ ] Bộ test bảo mật, chạy 2 instance wallet-service

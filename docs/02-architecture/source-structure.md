@@ -99,7 +99,7 @@ Hình bo tròn là interface, nét đứt chỉ tới class cài đặt nó.
 3. `WalletService` cài đặt `WalletWebPort` và xử lý nghiệp vụ.
 4. `AccountRepositoryAdapter` cài đặt `AccountRepositoryPort`, đổi entity thành model và gọi Spring Data.
 
-Message Kafka sẽ đi cùng đường, chỉ thay hai bước đầu bằng `UserEventConsumer`.
+Message Kafka đi tương tự: `UserEventConsumer` gọi thẳng use case `OpenWallet`.
 
 **Luật phụ thuộc:** `infrastructure` được dùng `application`, chiều ngược lại thì không. Service không đọc database của service khác.
 

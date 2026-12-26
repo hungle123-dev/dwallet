@@ -11,6 +11,9 @@ public final class MaskedName {
 
     private static final String MASK = "***";
 
+    //độ dài cột lưu tên che
+    private static final int MAX_LENGTH = 100;
+
     private MaskedName() {
     }
 
@@ -26,7 +29,13 @@ public final class MaskedName {
         for (int i = 1; i < words.length - 1; i++) {
             masked.set(i, mask(words[i]));
         }
-        return String.join(" ", masked);
+        return truncate(String.join(" ", masked));
+    }
+
+    //nhiều từ ngắn thì tên che dài hơn tên thật
+    private static String truncate(String name) {
+        return name.codePointCount(0, name.length()) <= MAX_LENGTH
+                ? name : name.substring(0, name.offsetByCodePoints(0, MAX_LENGTH));
     }
 
     //lấy theo code point để không cắt đôi ký tự

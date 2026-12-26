@@ -24,7 +24,7 @@ flowchart LR
 
 | Service | Port | Nhiệm vụ |
 |---|---|---|
-| api-gateway | 8080 | Cổng vào duy nhất: định tuyến, kiểm token, giới hạn tần suất |
+| api-gateway | 8080 | Cổng vào duy nhất: định tuyến, kiểm token, giới hạn tần suất (M5) |
 | user-service | 8081 | Hồ sơ, PIN giao dịch, KYC |
 | wallet-service | 8082 | Ví, số dư, sổ cái, sao kê |
 | transaction-service | 8083 | Điều phối chuyển, nạp và rút tiền |

@@ -36,6 +36,9 @@ public interface TransactionRepositoryPort {
     //chỉ bỏ key của giao dịch đã kết thúc; giao dịch không bị xóa
     void removeIdempotencyKeysBefore(Instant createdBefore);
 
+    //ghi nhận vừa thử giao dịch còn đang xử lý
+    void touch(UUID id);
+
     //lưu trạng thái mới và thêm một dòng lịch sử
     void update(Transaction transaction);
 

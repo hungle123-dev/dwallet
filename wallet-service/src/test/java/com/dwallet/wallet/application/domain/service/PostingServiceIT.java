@@ -29,6 +29,12 @@ class PostingServiceIT extends AbstractIT {
         //all balances add up to zero
         assertEquals(0L, jdbcTemplate.queryForObject("SELECT sum(balance) FROM accounts", Long.class));
 
+        //every posting debits as much as it credits
+        assertEquals(0, jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM (SELECT transaction_id FROM ledger_entries GROUP BY transaction_id
+                    HAVING sum(CASE direction WHEN 'CREDIT' THEN amount ELSE -amount END) <> 0) unbalanced
+                """, Integer.class));
+
         //and every balance equals the sum of its entries
         assertEquals(0, jdbcTemplate.queryForObject("""
                 SELECT count(*) FROM accounts a WHERE a.balance <> (

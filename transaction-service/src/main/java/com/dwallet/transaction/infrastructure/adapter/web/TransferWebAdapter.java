@@ -1,10 +1,9 @@
 package com.dwallet.transaction.infrastructure.adapter.web;
 
 import com.dwallet.common.security.CurrentUser;
-import com.dwallet.transaction.api.model.TransferDTO;
+import com.dwallet.transaction.api.model.TransactionDTO;
 import com.dwallet.transaction.api.model.TransferRequestDTO;
 import com.dwallet.transaction.application.domain.model.Currency;
-import com.dwallet.transaction.application.domain.model.Transaction;
 import com.dwallet.transaction.application.domain.model.TransactionStatus;
 import com.dwallet.transaction.application.domain.model.TransferCommand;
 import com.dwallet.transaction.application.exception.IdempotencyKeyMissingException;
@@ -22,7 +21,7 @@ public class TransferWebAdapter {
 
     private final CurrentUser currentUser;
 
-    public TransferDTO transfer(UUID idempotencyKey, TransferRequestDTO request) {
+    public TransactionDTO transfer(UUID idempotencyKey, TransferRequestDTO request) {
         if (idempotencyKey == null) {
             throw new IdempotencyKeyMissingException();
         }

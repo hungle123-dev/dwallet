@@ -83,6 +83,11 @@ public class TransactionRepositoryAdapter implements TransactionRepositoryPort {
     }
 
     @Override
+    public void touch(UUID id) {
+        repository.touch(id, clock.instant());
+    }
+
+    @Override
     public void update(Transaction transaction) {
         var entity = repository.findById(transaction.getId()).orElseThrow();
         addHistory(entity.getId(), entity.getStatus(), transaction.getStatus(), transaction.getFailureCode());

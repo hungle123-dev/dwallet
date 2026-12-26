@@ -13,10 +13,11 @@ owner="$(curl -sS --fail-with-body -H "Authorization: Bearer $token" "http://loc
     sed -E 's/.*"id":"([^"]+)".*/\1/')"
 reference="$(openssl rand -hex 16 | sed -E 's/(.{8})(.{4})(.{4})(.{4})(.{12})/\1-\2-\3-\4-\5/')"
 
-# /internal chỉ gọi được từ trong mạng Docker.
-docker compose --profile apps exec -T wallet-service wget -qO- \
-    --header "Authorization: Bearer $(scripts/get-token.sh --service)" \
-    --header 'Content-Type: application/json' \
-    --post-data "{\"referenceId\":\"$reference\",\"postingType\":\"TOPUP_CREDIT\",\"ownerId\":\"$owner\",\"amount\":{\"amount\":$amount,\"currency\":\"VND\"}}" \
-    http://127.0.0.1:8082/internal/postings >/dev/null
+body="{\"referenceId\":\"$reference\",\"postingType\":\"TOPUP_CREDIT\",\"ownerId\":\"$owner\",\"amount\":{\"amount\":$amount,\"currency\":\"VND\"}}"
+
+# /internal chỉ gọi được từ trong mạng Docker. Token đưa qua stdin để không nằm trên dòng lệnh.
+scripts/get-token.sh --service | docker compose --profile apps exec -T wallet-service sh -c '
+    read -r token
+    wget -qO- --header "Authorization: Bearer $token" --header "Content-Type: application/json" \
+        --post-data "$1" http://127.0.0.1:8082/internal/postings' sh "$body" >/dev/null
 echo "Added $amount VND to the wallet of $name"

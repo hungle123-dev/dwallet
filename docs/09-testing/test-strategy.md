@@ -28,8 +28,8 @@ flowchart TB
 |---|---|---|---|---|
 | Unit | Logic nghiệp vụ, không cần Spring | JUnit 6, Mockito | Mỗi commit | < 30s mỗi service |
 | Integration | Repository, Kafka listener, REST controller, Flyway migration | `@SpringBootTest` + **Testcontainers** | Mỗi PR | < 3 phút mỗi service |
-| Contract | API và message giữa service | Spring Cloud Contract (hoặc Pact) | Mỗi PR | |
-| E2E | Luồng nghiệp vụ xuyên service | RestAssured + Docker Compose | Merge vào `main`, nightly | < 10 phút |
+| Contract | API và message giữa service | Spring Cloud Contract (hoặc Pact), chưa làm | Mỗi PR | |
+| E2E | Luồng nghiệp vụ xuyên service | RestAssured + Docker Compose, chưa làm (hiện có smoke test) | Merge vào `main`, nightly | < 10 phút |
 | Concurrency | Race condition | JUnit + `ExecutorService` + Testcontainers | Mỗi PR (wallet, transaction) | |
 | Load | Hiệu năng NFR-PERF | **k6** | Thủ công / nightly | |
 | Chaos | Khả năng chịu lỗi | Toxiproxy, `docker kill`, simulator chaos flags | Thủ công trước release | |
@@ -45,7 +45,7 @@ flowchart TB
 | TC-LED-03 | Debit vượt số dư ví user | `INSUFFICIENT_FUNDS`, số dư không đổi |
 | TC-LED-04 | Gửi cùng `(referenceId, postingType)` 2 lần | Lần 2 trả kết quả cũ, chỉ có 1 ledger tx |
 | TC-LED-05 | 2 request trùng chạy **song song** | Chỉ 1 ledger tx, cả 2 nhận cùng kết quả |
-| TC-LED-06 | Ví khóa: chuyển đi, nhận chuyển khoản, bắt đầu rút | `WALLET_LOCKED`, số dư không đổi |
+| TC-LED-06 | Ví khóa: chuyển đi, nhận chuyển khoản (bắt đầu rút: M4) | `WALLET_LOCKED`, số dư không đổi |
 | TC-LED-07 | `UPDATE ledger_entries` trực tiếp | DB raise exception (trigger) |
 | TC-LED-08 | Reversal | Số dư hai bên về như trước, `reversal_of` được set |
 | TC-LED-09 | Ví khóa nhận khoản hệ thống buộc phải ghi: hoàn tiền rút (`WITHDRAW_RELEASE`), tiền nạp đã thu (Integration test) | Ghi thành công (BR-08, BR-10) |
@@ -124,9 +124,9 @@ Sau load test: chạy job kiểm bất biến, kết quả phải bằng 0 vi ph
 |---|---|
 | Unit + integration test | 100% pass |
 | Coverage (JaCoCo) | Logic nghiệp vụ (package `application`) ≥ 80% line, ≥ 70% branch, tính gộp unit và integration test. Báo cáo ở `target/site/jacoco/` của từng module |
-| Static analysis | SpotBugs / Sonar: 0 bug blocker/critical |
+| Static analysis | SpotBugs / Sonar: 0 bug blocker/critical (chưa làm) |
 | Dependency scan | Không có CVE Critical |
-| OpenAPI diff | Không có breaking change nếu chưa bump version |
+| OpenAPI diff | Không có breaking change nếu chưa bump version (chưa làm) |
 
 ## 8. Ma trận truy vết (Traceability Matrix)
 

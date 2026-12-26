@@ -1,5 +1,6 @@
 package com.dwallet.user.application.domain.model;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
@@ -18,6 +19,14 @@ class MaskedNameTest {
     })
     void shouldHideMiddleOfName(String fullName, String masked) {
         assertEquals(masked, MaskedName.of(fullName));
+    }
+
+    @Test
+    void shouldNotBeLongerThanTheStoredColumn() {
+        //99 characters, each middle letter becomes four
+        var name = "A " + "b ".repeat(48) + "Z";
+
+        assertEquals(100, MaskedName.of(name).length());
     }
 
     @ParameterizedTest

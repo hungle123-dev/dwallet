@@ -20,7 +20,7 @@ Ví dụ: verify PIN, resolve người nhận, posting `TRANSFER` / `WITHDRAW_HO
 - Thông báo cho bên khác (email, tạo ví sau đăng ký)
 - Bước sau "pivot" của saga, cần đảm bảo chạy tới cùng kể cả khi service đích đang tạm chết (`CreditWallet`, `SettleWithdrawal`, `ReleaseFunds`)
 
-**Mọi lời gọi REST nội bộ phải có:** timeout (kết nối 0,5 giây; đọc 1 giây với user-service, 2 giây với wallet-service; gateway chờ tối đa 10 giây vì một request gồm nhiều lời gọi), retry tối đa 3 lần (chỉ khi idempotent, exponential backoff + jitter), circuit breaker.
+**Mọi lời gọi REST nội bộ phải có:** timeout (kết nối 0,5 giây; đọc 1 giây với user-service, 2 giây với wallet-service; gateway chờ tối đa 15 giây vì một request gồm nhiều lời gọi), retry tối đa 3 lần (chỉ khi idempotent, giãn cách tăng dần, lệch ngẫu nhiên), circuit breaker.
 
 ## Các phương án đã cân nhắc
 | Phương án | Ưu | Nhược |

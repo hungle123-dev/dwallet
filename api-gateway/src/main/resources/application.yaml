@@ -7,7 +7,7 @@ spring:
     clients:
       connect-timeout: 1s
       # Một lần chuyển tiền gồm nhiều lần gọi service khác, gateway không được bỏ cuộc trước.
-      read-timeout: 10s
+      read-timeout: 15s
   cloud:
     gateway:
       server:

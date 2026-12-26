@@ -1,20 +1,17 @@
 package com.dwallet.transaction.application.domain.model;
 
+import com.dwallet.common.time.VietnamDays;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.UUID;
 
 @Getter
 @Builder(toBuilder = true)
 @AllArgsConstructor
 public class Transaction {
-
-    //hạn mức ngày tính theo giờ Việt Nam
-    private static final ZoneId LIMIT_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
     private final UUID id;
 
@@ -49,7 +46,7 @@ public class Transaction {
 
     //ngày bị trừ hạn mức: trả lại cũng trả đúng ngày này, kể cả khi đã qua nửa đêm
     public LocalDate limitDate() {
-        return createdAt.atZone(LIMIT_ZONE).toLocalDate();
+        return createdAt.atZone(VietnamDays.ZONE).toLocalDate();
     }
 
     //người nhận chỉ thấy giao dịch khi tiền đã tới ví

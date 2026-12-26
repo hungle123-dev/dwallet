@@ -159,13 +159,14 @@ classDiagram
         UUID userId
         UUID counterpartyUserId
         Money amount
-        Money fee
         String description
         String idempotencyKey
         String requestHash
         String failureCode
-        Instant expiresAt
-        long version
+        String senderName
+        String counterpartyName
+        Instant createdAt
+        Instant completedAt
     }
     class TransactionStatusHistory {
         UUID id
@@ -267,7 +268,7 @@ else:
 
 Kiểm xong mới tạo giao dịch: PIN không được lưu, nên một giao dịch tạo trước khi kiểm PIN sẽ không bao giờ kiểm lại được. PIN không nằm trong `request_hash` vì chỉ có 1 triệu khả năng.
 
-Key hết hạn sau 24 giờ (BR-09). Job dọn dẹp xóa cột `idempotency_key` (set NULL) của giao dịch quá 24 giờ, nhưng **không** xóa giao dịch.
+Key hết hạn sau 24 giờ (BR-09). Job chạy mỗi giờ xóa cột `idempotency_key` (set NULL) của giao dịch đã kết thúc và quá 24 giờ, nhưng **không** xóa giao dịch.
 
 ### 4.5 Hạn mức ngày (chống race condition)
 
@@ -286,8 +287,8 @@ Chạy cùng transaction với lúc tạo giao dịch: vượt hạn mức thì 
   1. Gửi tối đa 3 lần với **cùng `referenceId`**, giãn cách ngẫu nhiên. wallet-service idempotent nên an toàn.
   2. Đã có một lần không rõ kết quả thì lời từ chối ở lần sau **chưa** kết luận được: lệnh cũ có thể vẫn đang chờ khóa và ghi sau đó.
   3. Vẫn chưa rõ thì giữ `PROCESSING`, trả `202 Accepted`.
-  4. **RecoveryJob** (mỗi 1 phút) quét giao dịch `PROCESSING` quá 5 phút và **gửi lại đúng lệnh ghi sổ**. wallet-service trả kết quả cũ nếu lệnh đã ghi, nên không cần hỏi trước; lúc này lời từ chối là kết luận.
-- Circuit breaker (mỗi service được gọi một cái): quá nửa trong 20 lời gọi gần nhất bị lỗi thì ngừng gọi 10 giây. Đang ngừng gọi wallet-service lúc nhận request thì trả `503 DEPENDENCY_UNAVAILABLE` và không tạo giao dịch.
+  4. **RecoveryJob** (mỗi 1 phút; giao dịch vẫn chưa rõ thì xếp xuống cuối hàng) quét giao dịch `PROCESSING` quá 5 phút và **gửi lại đúng lệnh ghi sổ**. wallet-service trả kết quả cũ nếu lệnh đã ghi, nên không cần hỏi trước; lúc này lời từ chối là kết luận.
+- Circuit breaker (mỗi service được gọi một cái): từ một nửa trong 20 lời gọi gần nhất (ít nhất 10 lời gọi) bị lỗi thì ngừng gọi 10 giây. Đang ngừng gọi wallet-service lúc nhận request thì trả `503 DEPENDENCY_UNAVAILABLE` và không tạo giao dịch.
 - Lời gọi kiểm PIN không bao giờ gửi lại, vì mỗi lần sai đều bị đếm.
 - Chạy nhiều instance: hai job cùng xử lý một giao dịch không sao, vì sổ cái chống ghi trùng và đổi trạng thái có khóa dòng.
 - Topup ở `AWAITING_PAYMENT` quá `expiresAt` thì `EXPIRED` (ExpiryJob, M4).
@@ -307,7 +308,7 @@ Chạy cùng transaction với lúc tạo giao dịch: vượt hạn mức thì 
 | Onboarding | `POST /api/v1/users/me/onboarding` tạo hồ sơ từ thông tin trong token (`sub`, `email`, `phone_number`), rồi phát `UserRegistered`. Gọi lại không tạo thêm. |
 | PIN | Chỉ lưu mã băm chậm (BCrypt). Đếm số lần sai và khóa 30 phút sau 5 lần (BR-07). Bộ đếm được cập nhật khi đang khóa dòng, và lần nhập sai vẫn được lưu dù request trả lỗi. |
 | KYC (giả lập) | Nộp hồ sơ → `PENDING`. Sau 10 giây chuyển `VERIFIED` (CCCD 12 số) hoặc `REJECTED`, rồi phát `KycStatusChanged`. Số CCCD được mã hóa, kèm một mã băm để tra trùng. |
-| Tra cứu SĐT | `GET /api/v1/users/lookup?phone=` trả tên đã che. Giới hạn 10 lần/phút/user. |
+| Tra cứu SĐT | `GET /api/v1/users/lookup?phone=` trả tên đã che. Giới hạn 10 lần/phút/user (M5). |
 
 ---
 
@@ -362,11 +363,11 @@ sequenceDiagram
     TS->>US: GET /internal/users?phone=... (resolve recipient)
     TS->>US: POST /internal/users/{id}/pin/verify
     US-->>TS: 200 OK
-    TS->>TS: reserveLimit (FOR UPDATE), insert tx PROCESSING
+    TS->>TS: insert tx PROCESSING, trừ hạn mức (upsert)
     TS->>WS: POST /internal/postings {TRANSFER, ref=txId}
-    WS->>WS: lock accounts (ordered), apply, insert entries + outbox
+    WS->>WS: lock accounts (ordered), apply, insert entries
     WS-->>TS: 201 posting đã ghi (API §4.5)
-    TS->>TS: tx → COMPLETED, outbox TransactionCompleted
+    TS->>TS: tx → COMPLETED, outbox TransactionCompleted (M3)
     TS-->>GW: 200 {transactionId, status: COMPLETED}
     GW-->>U: 200
     TS--)K: (outbox relay) TransactionCompleted

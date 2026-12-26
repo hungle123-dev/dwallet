@@ -9,11 +9,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Executors;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
@@ -83,6 +86,68 @@ class RecoveryIT extends AbstractIT {
         makeOld(id, "updated_at", "6 minutes");
         recovery.recoverStuck();
         assertEquals("COMPLETED", statusOf(id));
+    }
+
+    @Test
+    void shouldKeepKeyOfTransferThatIsStillProcessing() {
+        ledgerAnswers(aResponse().withStatus(503));
+        var key = UUID.randomUUID();
+        String id = transfer(key).statusCode(202).extract().path("transactionId");
+
+        makeOld(id, "created_at", "25 hours");
+        recovery.forgetOldIdempotencyKeys();
+
+        transfer(key).statusCode(202).body("transactionId", is(id));
+    }
+
+    @Test
+    void shouldReleaseLimitOnceWhenTwoJobsRunAtOnce() throws Exception {
+        ledgerAnswers(aResponse().withStatus(503));
+        String first = transfer(UUID.randomUUID()).statusCode(202).extract().path("transactionId");
+        transfer(UUID.randomUUID()).statusCode(202);
+
+        //only the first one is old enough to be recovered
+        makeOld(first, "updated_at", "6 minutes");
+        ledgerAnswers(aResponse().withStatus(422).withFixedDelay(200)
+                .withHeader("Content-Type", "application/problem+json")
+                .withBody("{\"code\":\"WALLET_LOCKED\"}"));
+        try (var jobs = Executors.newFixedThreadPool(2)) {
+            jobs.invokeAll(List.of(Executors.callable(recovery::recoverStuck),
+                    Executors.callable(recovery::recoverStuck)));
+        }
+
+        assertEquals("FAILED", statusOf(first));
+        assertEquals(10_000, jdbcTemplate.queryForObject(
+                "SELECT used_amount FROM limit_usage WHERE user_id = ?", Long.class, sender));
+    }
+
+    @Test
+    void shouldNotOpenBreakerForWrongPins() {
+        SERVICES.stubFor(post(urlEqualTo("/internal/users/" + sender + "/pin/verify")).willReturn(aResponse()
+                .withStatus(422)
+                .withHeader("Content-Type", "application/problem+json")
+                .withBody("{\"code\":\"INVALID_PIN\",\"detail\":\"Wrong PIN\"}")));
+        for (int i = 0; i < 12; i++) {
+            transfer(UUID.randomUUID()).statusCode(422);
+        }
+
+        stubUserService();
+        ledgerAnswers(aResponse().withStatus(201));
+
+        transfer(UUID.randomUUID()).statusCode(200);
+    }
+
+    @Test
+    void shouldAskForLookupAgainButNeverForPinCheck() {
+        SERVICES.stubFor(post(urlEqualTo("/internal/users/" + sender + "/pin/verify"))
+                .willReturn(aResponse().withStatus(500)));
+        transfer(UUID.randomUUID()).statusCode(503);
+        SERVICES.verify(1, postRequestedFor(urlEqualTo("/internal/users/" + sender + "/pin/verify")));
+
+        SERVICES.resetRequests();
+        SERVICES.stubFor(get(urlPathEqualTo("/internal/users")).willReturn(aResponse().withStatus(500)));
+        transfer(UUID.randomUUID()).statusCode(503);
+        SERVICES.verify(3, getRequestedFor(urlPathEqualTo("/internal/users")));
     }
 
     @Test
