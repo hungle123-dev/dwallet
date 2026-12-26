@@ -1,11 +1,15 @@
 package com.dwallet.wallet.application.exception;
 
-public final class SelfTransferException extends WalletException {
+import com.dwallet.common.exception.BusinessException;
+
+import static com.dwallet.common.exception.ErrorType.REJECTED;
+
+public final class SelfTransferException extends BusinessException {
 
     public static final String MESSAGE = "Sender and receiver must be different users";
 
     public SelfTransferException() {
-        super("SELF_TRANSFER_NOT_ALLOWED", MESSAGE);
+        super(REJECTED, "SELF_TRANSFER_NOT_ALLOWED", MESSAGE);
     }
 
 }

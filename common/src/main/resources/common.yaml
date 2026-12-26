@@ -1,0 +1,19 @@
+# Cấu hình giống nhau ở mọi service, được nạp bằng spring.config.import.
+spring:
+  jackson:
+    deserialization:
+      # Mặc định Jackson đọc 1000.5 thành 1000.
+      accept-float-as-int: false
+      fail-on-unknown-properties: true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI}
+          jwk-set-uri: ${KEYCLOAK_JWKS_URI}
+          audiences: dwallet-api
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

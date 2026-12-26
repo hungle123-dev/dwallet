@@ -1,4 +1,4 @@
-package com.dwallet.wallet.infrastructure.adapter.web;
+package com.dwallet.common.security;
 
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;

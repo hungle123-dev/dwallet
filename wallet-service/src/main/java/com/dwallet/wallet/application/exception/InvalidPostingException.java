@@ -1,9 +1,13 @@
 package com.dwallet.wallet.application.exception;
 
-public final class InvalidPostingException extends WalletException {
+import com.dwallet.common.exception.BusinessException;
+
+import static com.dwallet.common.exception.ErrorType.INVALID;
+
+public final class InvalidPostingException extends BusinessException {
 
     public InvalidPostingException(String message) {
-        super("VALIDATION_ERROR", message);
+        super(INVALID, "VALIDATION_ERROR", message);
     }
 
 }

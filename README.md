@@ -54,7 +54,8 @@ set -a; source .env; set +a
 export WALLET_DB_URL=jdbc:postgresql://localhost:$POSTGRES_PORT/wallet_db WALLET_DB_USER=wallet_db
 export KEYCLOAK_ISSUER_URI=http://localhost:$KEYCLOAK_PORT/realms/dwallet
 export KEYCLOAK_JWKS_URI=$KEYCLOAK_ISSUER_URI/protocol/openid-connect/certs
-./mvnw -pl wallet-service spring-boot:run
+./mvnw package -DskipTests
+java -jar wallet-service/target/wallet-service-0.1.0-SNAPSHOT.jar
 ```
 
 Ở terminal khác, gọi thử bằng token của user mẫu (`alice`, `bob`, `admin`):

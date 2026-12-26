@@ -1,4 +1,4 @@
-package com.dwallet.wallet.config;
+package com.dwallet.common.security;
 
 import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Qualifier;
