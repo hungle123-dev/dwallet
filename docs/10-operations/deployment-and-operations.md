@@ -42,7 +42,7 @@
 |---|---|
 | `application.yaml` | Giá trị mặc định chung |
 | `application-{profile}.yaml` | Giá trị theo môi trường. Giá trị mặc định cho dev nằm ở `application-local.yaml` |
-| Biến môi trường (ghi đè) | Ví dụ: `WALLET_DB_URL`, `WALLET_DB_USER`, `WALLET_DB_PASSWORD`, `KEYCLOAK_ISSUER_URI`, `KEYCLOAK_JWKS_URI`, `GATEWAY_PUBLIC_URL`, `SERVER_PORT`, `WEBHOOK_SECRET`, `KYC_ENCRYPTION_KEY`, `BANK_ACCOUNT_ENCRYPTION_KEY`. Thiếu biến bắt buộc thì service dừng ngay lúc khởi động |
+| Biến môi trường (ghi đè) | Ví dụ: `WALLET_DB_URL`, `WALLET_DB_USER`, `WALLET_DB_PASSWORD`, `KEYCLOAK_ISSUER_URI`, `KEYCLOAK_JWKS_URI`, `USER_SERVICE_URL`, `WALLET_SERVICE_URL`, `GATEWAY_PUBLIC_URL`, `SERVER_PORT`, `WEBHOOK_SECRET`, `KYC_ENCRYPTION_KEY`, `BANK_ACCOUNT_ENCRYPTION_KEY`. Thiếu biến bắt buộc thì service dừng ngay lúc khởi động |
 | `.env` (gitignored) | Secret cho Docker Compose. Mẫu ở `.env.example` |
 
 Cấu hình nghiệp vụ được externalize (không hard-code):

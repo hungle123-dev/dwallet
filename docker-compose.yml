@@ -1,5 +1,19 @@
 name: dwallet
 
+x-app: &app
+  profiles: [ apps ]
+  mem_limit: 512m
+
+x-app-healthcheck: &app-healthcheck
+  interval: 5s
+  start_period: 60s
+  retries: 12
+
+x-keycloak-env: &keycloak-env
+  KEYCLOAK_ISSUER_URI: http://localhost:${KEYCLOAK_PORT:-8180}/realms/dwallet
+  # Trong container, localhost không phải là Keycloak nên lấy khóa qua mạng nội bộ.
+  KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/dwallet/protocol/openid-connect/certs
+
 services:
   postgres:
     image: postgres:17.12-alpine
@@ -47,6 +61,58 @@ services:
       interval: 5s
       start_period: 60s
       retries: 12
+
+  user-service:
+    <<: *app
+    build: user-service
+    environment:
+      <<: *keycloak-env
+      USER_DB_URL: jdbc:postgresql://postgres:5432/user_db
+      USER_DB_USER: user_db
+      USER_DB_PASSWORD: ${USER_DB_PASSWORD:?}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    healthcheck:
+      <<: *app-healthcheck
+      test: wget -qO- http://127.0.0.1:8081/actuator/health/readiness
+
+  wallet-service:
+    <<: *app
+    build: wallet-service
+    environment:
+      <<: *keycloak-env
+      WALLET_DB_URL: jdbc:postgresql://postgres:5432/wallet_db
+      WALLET_DB_USER: wallet_db
+      WALLET_DB_PASSWORD: ${WALLET_DB_PASSWORD:?}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    healthcheck:
+      <<: *app-healthcheck
+      test: wget -qO- http://127.0.0.1:8082/actuator/health/readiness
+
+  api-gateway:
+    <<: *app
+    build: api-gateway
+    environment:
+      <<: *keycloak-env
+      USER_SERVICE_URL: http://user-service:8081
+      WALLET_SERVICE_URL: http://wallet-service:8082
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
+    depends_on:
+      user-service:
+        condition: service_healthy
+      wallet-service:
+        condition: service_healthy
+    healthcheck:
+      <<: *app-healthcheck
+      test: wget -qO- http://127.0.0.1:8080/actuator/health
 
 volumes:
   postgres:
