@@ -1,7 +1,10 @@
 package com.dwallet.transaction.application.domain.service;
 
+import com.dwallet.transaction.application.domain.model.LimitPolicy;
 import com.dwallet.transaction.application.domain.model.Transaction;
 import com.dwallet.transaction.application.domain.model.TransactionStatus;
+import com.dwallet.transaction.application.exception.LimitExceededException;
+import com.dwallet.transaction.application.port.LimitUsagePort;
 import com.dwallet.transaction.application.port.TransactionRepositoryPort;
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -18,11 +21,28 @@ public class TransactionRecorder {
 
     private final TransactionRepositoryPort port;
 
+    private final LimitUsagePort limitPort;
+
+    private final LimitPolicy limits;
+
     private final Clock clock;
 
+    /**
+     * Tạo giao dịch và trừ hạn mức trong cùng một transaction: vượt hạn mức thì không có giao dịch nào.
+     */
     @Transactional
-    public Optional<Transaction> start(Transaction transaction) {
-        return port.create(transaction);
+    public Optional<Transaction> start(Transaction transaction, String kycStatus) {
+        var limit = limits.of(kycStatus);
+        if (transaction.getAmount() > Math.min(limit.perTransaction(), limit.daily())) {
+            throw new LimitExceededException(LimitExceededException.PER_TRANSACTION);
+        }
+        //tạo trước: request trùng thì không trừ hạn mức lần hai
+        var created = port.create(transaction);
+        if (created.isPresent() && !limitPort.reserve(
+                transaction.getUserId(), transaction.limitDate(), transaction.getAmount(), limit.daily())) {
+            throw new LimitExceededException(LimitExceededException.DAILY);
+        }
+        return created;
     }
 
     @Transactional
@@ -32,7 +52,10 @@ public class TransactionRecorder {
 
     @Transactional
     public Transaction fail(UUID id, String code) {
-        return finish(id, transaction -> transaction.fail(code));
+        return finish(id, transaction -> {
+            transaction.fail(code);
+            limitPort.release(transaction.getUserId(), transaction.limitDate(), transaction.getAmount());
+        });
     }
 
     //giao dịch đã kết thúc bởi request hay job khác thì giữ nguyên

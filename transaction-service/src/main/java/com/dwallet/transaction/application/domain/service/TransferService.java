@@ -56,7 +56,8 @@ public class TransferService implements TransferWebPort {
         }
         var sender = userPort.verifyPin(command.getUserId(), command.getPin());
 
-        var created = recorder.start(newTransfer(command, requestHash, sender, recipient));
+        var created = recorder.start(
+                newTransfer(command, requestHash, sender, recipient), sender.kycStatus());
         if (created.isEmpty()) {
             //một request trùng chạy cùng lúc đã tạo trước
             return replay(repositoryPort.findByIdempotencyKey(command.getUserId(), command.getIdempotencyKey())

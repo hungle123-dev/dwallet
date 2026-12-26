@@ -271,16 +271,15 @@ Key hết hạn sau 24 giờ (BR-09). Job dọn dẹp xóa cột `idempotency_ke
 
 ### 4.5 Hạn mức ngày (chống race condition)
 
-Hai request chuyển tiền song song có thể cùng vượt qua bước "kiểm tra hạn mức". Cách giải:
+Hai request chuyển tiền song song có thể cùng vượt qua bước "kiểm tra hạn mức". Cách giải: kiểm và cộng trong **một câu lệnh**, nên request sau phải chờ request trước xong mới được xét.
 
-```text
-@Transactional
-reserveLimit(userId, amount, today):
-    usage = limitRepo.findForUpdate(userId, today)      // SELECT ... FOR UPDATE, tạo mới nếu chưa có
-    if usage.used + amount > dailyLimit(kycLevel) → LIMIT_EXCEEDED
-    usage.used += amount
+```sql
+INSERT INTO limit_usage AS usage (user_id, usage_date, used_amount) VALUES (:user, :date, :amount)
+ON CONFLICT (user_id, usage_date) DO UPDATE SET used_amount = usage.used_amount + :amount
+WHERE usage.used_amount + :amount <= :dailyLimit        -- 0 dòng thì LIMIT_EXCEEDED
 ```
-Giao dịch `FAILED` thì `releaseLimit` trả lại hạn mức (compensation bước 1).
+
+Chạy cùng transaction với lúc tạo giao dịch: vượt hạn mức thì không có giao dịch nào. Giao dịch `FAILED` thì trả lại hạn mức của đúng ngày đã trừ (ngày tạo giao dịch, giờ Việt Nam). Giao dịch `PROCESSING` vẫn giữ hạn mức. Mức hạn theo KYC của người gửi, khai ở `dwallet.limits` trong `application.yaml`.
 
 ### 4.6 Xử lý timeout và khôi phục (Recovery)
 - Gọi REST tới wallet bị timeout thì **không biết** kết quả (có thể đã ghi sổ). Vì vậy:

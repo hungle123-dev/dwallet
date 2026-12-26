@@ -215,6 +215,61 @@ class TransferIT extends AbstractIT {
     }
 
     @Test
+    void shouldStopAtDailyLimit() {
+        transfer(UUID.randomUUID(), request(2_000_000)).statusCode(200);
+        transfer(UUID.randomUUID(), request(2_000_000)).statusCode(200);
+
+        transfer(UUID.randomUUID(), request(1_000_001))
+                .statusCode(422)
+                .body("code", is("LIMIT_EXCEEDED"));
+        assertEquals(2, transactionsOfSender());
+
+        //what is left can still be sent
+        transfer(UUID.randomUUID(), request(1_000_000)).statusCode(200);
+        assertEquals(5_000_000, usedToday());
+    }
+
+    @Test
+    void shouldGiveBackLimitOfRejectedTransfer() {
+        ledgerAnswers(aResponse().withStatus(422).withHeader("Content-Type", "application/problem+json")
+                .withBody("{\"code\":\"INSUFFICIENT_FUNDS\"}"));
+
+        transfer(UUID.randomUUID(), request(2_000_000)).statusCode(422);
+
+        assertEquals(0, usedToday());
+    }
+
+    @Test
+    void shouldKeepLimitWhileResultIsUnknown() {
+        ledgerAnswers(aResponse().withStatus(503));
+
+        transfer(UUID.randomUUID(), request(2_000_000)).statusCode(202);
+
+        assertEquals(2_000_000, usedToday());
+    }
+
+    @Test
+    void shouldNotPassDailyLimitWhenTransfersRunAtOnce() throws Exception {
+        transfer(UUID.randomUUID(), request(2_000_000)).statusCode(200);
+        transfer(UUID.randomUUID(), request(2_000_000)).statusCode(200);
+
+        var statuses = new ArrayList<Integer>();
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var futures = new ArrayList<Future<Response>>();
+            for (int i = 0; i < 6; i++) {
+                futures.add(executor.submit(() -> send(UUID.randomUUID(), request(1_000_000))));
+            }
+            for (var future : futures) {
+                statuses.add(future.get().statusCode());
+            }
+        }
+
+        assertEquals(1, statuses.stream().filter(status -> status == 200).count(), statuses.toString());
+        assertEquals(5, statuses.stream().filter(status -> status == 422).count(), statuses.toString());
+        assertEquals(5_000_000, usedToday());
+    }
+
+    @Test
     void shouldRequireIdempotencyKey() {
         givenUser(sender)
                 .contentType("application/json")
@@ -298,6 +353,11 @@ class TransferIT extends AbstractIT {
         return jdbcTemplate.queryForList(
                 "SELECT to_status FROM transaction_status_history WHERE transaction_id = ?::uuid ORDER BY created_at",
                 String.class, transactionId);
+    }
+
+    private long usedToday() {
+        return jdbcTemplate.queryForObject("SELECT coalesce(sum(used_amount), 0) FROM limit_usage WHERE user_id = ?",
+                Long.class, sender);
     }
 
     private int transactionsOfSender() {
