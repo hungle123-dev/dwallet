@@ -44,7 +44,26 @@ Cần JDK 25 và Docker đang chạy (test dùng PostgreSQL thật trong contain
 ./mvnw verify        # Windows: mvnw.cmd verify
 ```
 
-Chưa có Docker Compose nên chưa chạy được cả hệ thống bằng một lệnh. Các biến môi trường mà service cần nằm ở [Deployment & Operations §3](docs/10-operations/deployment-and-operations.md#3-cấu-hình).
+## Chạy ở máy
+
+```bash
+scripts/init-env.sh              # tạo .env với mật khẩu ngẫu nhiên, sửa cổng trong đó nếu bị trùng
+docker compose up -d --wait      # PostgreSQL và Keycloak
+
+set -a; source .env; set +a
+export WALLET_DB_URL=jdbc:postgresql://localhost:$POSTGRES_PORT/wallet_db WALLET_DB_USER=wallet_db
+export KEYCLOAK_ISSUER_URI=http://localhost:$KEYCLOAK_PORT/realms/dwallet
+export KEYCLOAK_JWKS_URI=$KEYCLOAK_ISSUER_URI/protocol/openid-connect/certs
+./mvnw -pl wallet-service spring-boot:run
+```
+
+Ở terminal khác, gọi thử bằng token của user mẫu (`alice`, `bob`, `admin`):
+
+```bash
+curl -H "Authorization: Bearer $(scripts/get-token.sh alice)" http://localhost:8082/api/v1/wallets/me
+```
+
+Kết quả là `404` vì alice chưa có ví. Trên Windows, chạy các lệnh này trong Git Bash.
 
 ## Tài liệu
 
