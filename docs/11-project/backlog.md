@@ -7,7 +7,7 @@
 
 Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mục tiêu và điều kiện hoàn thành của từng milestone nằm ở [Roadmap](roadmap.md). Xong việc nào thì đánh dấu việc đó trong cùng Pull Request.
 
-**Việc tiếp theo:** danh sách và chi tiết giao dịch.
+**Việc tiếp theo:** M3, gửi event giao dịch.
 
 ---
 
@@ -49,7 +49,7 @@ Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mụ
 - [x] `Idempotency-Key` (FR-TRF-03)
 - [x] Hạn mức mỗi giao dịch và mỗi ngày (FR-TRF-04)
 - [x] Timeout, gọi lại và circuit breaker khi gọi service khác, job khôi phục giao dịch treo
-- [ ] Danh sách và chi tiết giao dịch (FR-TXN-01, FR-TXN-02)
+- [x] Danh sách và chi tiết giao dịch (FR-TXN-01, FR-TXN-02)
 
 ## M3: Thông báo
 

@@ -1,6 +1,8 @@
 package com.dwallet.transaction.infrastructure.adapter.persistence;
 
+import com.dwallet.transaction.application.domain.model.StatusChange;
 import com.dwallet.transaction.application.domain.model.Transaction;
+import com.dwallet.transaction.application.domain.model.TransactionQuery;
 import com.dwallet.transaction.application.domain.model.TransactionStatus;
 import com.dwallet.transaction.application.port.TransactionRepositoryPort;
 import lombok.AllArgsConstructor;
@@ -42,6 +44,28 @@ public class TransactionRepositoryAdapter implements TransactionRepositoryPort {
     @Override
     public Optional<Transaction> lock(UUID id) {
         return repository.lock(id).map(this::toDomainObject);
+    }
+
+    @Override
+    public Optional<Transaction> read(UUID id) {
+        return repository.findById(id).map(this::toDomainObject);
+    }
+
+    @Override
+    public List<StatusChange> readHistory(UUID transactionId) {
+        return historyRepository.findByTransactionIdOrderByCreatedAtAscIdAsc(transactionId)
+                .stream()
+                .map(entry -> new StatusChange(entry.getToStatus(), entry.getReason(), entry.getCreatedAt()))
+                .toList();
+    }
+
+    @Override
+    public List<Transaction> findVisibleTo(UUID userId, TransactionQuery query) {
+        return repository.findVisibleTo(userId, query.types(), query.statuses(), query.from(), query.to(),
+                        query.before().createdAt(), query.before().id(), Limit.of(query.limit()))
+                .stream()
+                .map(this::toDomainObject)
+                .toList();
     }
 
     @Override
