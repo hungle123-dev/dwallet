@@ -1,0 +1,24 @@
+spring:
+  application:
+    name: api-gateway
+  config:
+    import: classpath:common.yaml
+  http:
+    clients:
+      connect-timeout: 1s
+      read-timeout: 3s
+  cloud:
+    gateway:
+      server:
+        webmvc:
+          routes:
+            - id: user-service
+              uri: ${USER_SERVICE_URL}
+              predicates:
+                - Path=/api/v1/users/**
+            - id: wallet-service
+              uri: ${WALLET_SERVICE_URL}
+              predicates:
+                - Path=/api/v1/wallets/**
+server:
+  port: 8080
