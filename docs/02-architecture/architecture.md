@@ -214,7 +214,7 @@ Chi tiết: [Deployment & Operations](../10-operations/deployment-and-operations
 |---|---|---|
 | Ngôn ngữ | Java 25 LTS | Records, sealed types, pattern matching, virtual threads |
 | Framework | Spring Boot 4.2.1, Spring Cloud 2026.0.1 | Hệ sinh thái fintech phổ biến. Phiên bản chốt ở parent `pom.xml` |
-| Gateway | Spring Cloud Gateway | Cùng hệ sinh thái, hỗ trợ rate limiter Redis |
+| Gateway | Spring Cloud Gateway (WebMVC) | Cùng hệ sinh thái, dùng chung phần kiểm token và trả lỗi với các service |
 | Persistence | Spring Data JPA + Hibernate, Flyway | Migration có version, review được |
 | DB | PostgreSQL | ACID, `SELECT ... FOR UPDATE`, partial index, JSONB |
 | Messaging | Apache Kafka (KRaft) | Ordering theo partition key, retention, replay |
