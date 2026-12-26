@@ -1,7 +1,9 @@
 package com.dwallet.user.application.domain.service;
 
 import com.dwallet.user.application.domain.model.NewUser;
+import com.dwallet.user.application.domain.model.ProfileUpdate;
 import com.dwallet.user.application.domain.model.User;
+import com.dwallet.user.application.exception.InvalidDateOfBirthException;
 import com.dwallet.user.application.exception.NotOnboardedException;
 import com.dwallet.user.application.port.UserEventPort;
 import com.dwallet.user.application.port.UserRepositoryPort;
@@ -9,12 +11,17 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -25,7 +32,9 @@ class UserServiceTest {
 
     private final UserEventPort eventPort = mock(UserEventPort.class);
 
-    private final UserService service = new UserService(port, eventPort);
+    private final Clock clock = Clock.fixed(Instant.parse("2026-03-01T00:00:00Z"), ZoneOffset.UTC);
+
+    private final UserService service = new UserService(port, eventPort, clock);
 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
@@ -45,6 +54,26 @@ class UserServiceTest {
 
         //and only a new profile is announced
         verify(eventPort, times(created ? 1 : 0)).userRegistered(newUser.id());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1899-12-31", "2026-03-01", "2030-01-01"})
+    void shouldRejectImpossibleDateOfBirth(LocalDate dateOfBirth) {
+        var update = new ProfileUpdate(UUID.randomUUID(), null, dateOfBirth);
+
+        assertThrows(InvalidDateOfBirthException.class, () -> service.update(update));
+        verify(port, never()).update(update);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1900-01-01", "2026-02-28"})
+    void shouldAcceptPastDateOfBirth(LocalDate dateOfBirth) {
+        var update = new ProfileUpdate(UUID.randomUUID(), null, dateOfBirth);
+        var user = User.builder().id(update.userId()).build();
+        when(port.read(update.userId())).thenReturn(Optional.of(user));
+
+        assertEquals(user, service.update(update));
+        verify(port).update(update);
     }
 
     @Test

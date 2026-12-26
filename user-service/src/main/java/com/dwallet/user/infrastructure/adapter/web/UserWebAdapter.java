@@ -1,9 +1,11 @@
 package com.dwallet.user.infrastructure.adapter.web;
 
 import com.dwallet.common.security.CurrentUser;
+import com.dwallet.user.api.model.ProfileUpdateDTO;
 import com.dwallet.user.api.model.UserDTO;
 import com.dwallet.user.application.domain.model.NewUser;
 import com.dwallet.user.application.domain.model.OnboardingResult;
+import com.dwallet.user.application.domain.model.ProfileUpdate;
 import com.dwallet.user.application.domain.model.User;
 import com.dwallet.user.application.port.UserWebPort;
 import lombok.AllArgsConstructor;
@@ -19,6 +21,11 @@ public class UserWebAdapter {
 
     public UserDTO getMyProfile() {
         return toDTO(port.read(currentUser.id()));
+    }
+
+    public UserDTO updateMyProfile(ProfileUpdateDTO request) {
+        return toDTO(port.update(new ProfileUpdate(
+                currentUser.id(), request.getFullName(), request.getDateOfBirth())));
     }
 
     public OnboardingResult onboard() {
