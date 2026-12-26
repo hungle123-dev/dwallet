@@ -1,7 +1,5 @@
-package com.dwallet.wallet.infrastructure.adapter.web;
+package com.dwallet.common.exception;
 
-import com.dwallet.wallet.application.exception.InvalidPostingException;
-import com.dwallet.wallet.application.exception.WalletException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.TransientDataAccessException;
@@ -19,8 +17,10 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
+import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.FORBIDDEN;
 import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
+import static org.springframework.http.HttpStatus.NOT_FOUND;
 import static org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE;
 import static org.springframework.http.HttpStatus.UNAUTHORIZED;
 import static org.springframework.http.HttpStatus.UNPROCESSABLE_CONTENT;
@@ -29,14 +29,15 @@ import static org.springframework.http.HttpStatus.UNPROCESSABLE_CONTENT;
 @RestControllerAdvice
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
-    @ExceptionHandler(WalletException.class)
-    public ProblemDetail handleRejected(WalletException exception) {
-        return problem(UNPROCESSABLE_CONTENT, exception.getCode(), exception.getMessage());
-    }
-
-    @ExceptionHandler(InvalidPostingException.class)
-    public ProblemDetail handleInvalidPosting(InvalidPostingException exception) {
-        return problem(BAD_REQUEST, exception.getCode(), exception.getMessage());
+    @ExceptionHandler(BusinessException.class)
+    public ProblemDetail handleBusinessException(BusinessException exception) {
+        var status = switch (exception.getType()) {
+            case INVALID -> BAD_REQUEST;
+            case REJECTED -> UNPROCESSABLE_CONTENT;
+            case NOT_FOUND -> NOT_FOUND;
+            case CONFLICT -> CONFLICT;
+        };
+        return problem(status, exception.getCode(), exception.getMessage());
     }
 
     @ExceptionHandler(AuthenticationException.class)
@@ -49,7 +50,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return problem(FORBIDDEN, "ACCESS_DENIED", "You are not allowed to do this");
     }
 
-    //ví bị khóa quá lâu hoặc mất kết nối database: bên gọi gửi lại đúng lệnh này, không sợ ghi hai lần
+    //chờ khóa quá lâu hoặc mất kết nối database: bên gọi gửi lại đúng lệnh này, không sợ ghi hai lần
     @ExceptionHandler({
             TransientDataAccessException.class,
             DataAccessResourceFailureException.class,

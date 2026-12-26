@@ -18,6 +18,7 @@
     <description>Digital wallet built with microservices</description>
 
     <modules>
+        <module>common</module>
         <module>wallet-service</module>
     </modules>
 

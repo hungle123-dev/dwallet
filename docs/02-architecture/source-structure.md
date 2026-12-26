@@ -10,7 +10,7 @@
 
 ## 1. Toàn dự án
 
-Đây là cấu trúc khi hoàn thành; hiện mới có `wallet-service/` và `docs/`.
+Đây là cấu trúc khi hoàn thành; hiện mới có `wallet-service/`, `common/`, `docker/`, `scripts/` và `docs/`.
 
 ```
 dwallet/
@@ -55,7 +55,7 @@ wallet-service/src/main/
 │   │       ├── web/                    # WalletController, WalletWebAdapter
 │   │       ├── persistence/            # AccountEntity, AccountRepository, AccountRepositoryAdapter
 │   │       └── messaging/              # UserEventConsumer (chưa có)
-│   └── config/
+│   └── config/                         # ClockConfig
 └── resources/
     ├── api.yaml                        # mô tả API, sinh ra interface và DTO
     ├── application.yaml
@@ -129,7 +129,7 @@ Template là mẫu CRUD cho một service. dwallet xử lý tiền nên khác �
 | Đổi dữ liệu bằng ModelMapper | Viết tay trong adapter | Sai tên trường thì báo lỗi lúc biên dịch, không âm thầm để trống |
 | Port lặp lại các thao tác CRUD | Port chỉ có thao tác nghiệp vụ cần | Sổ cái không có thao tác sửa hay xóa |
 | Mọi use case đi qua port | `WalletService` cài đặt thẳng `OpenWallet` | Chỉ consumer Kafka mở ví, không có API nào gọi |
-| Exception chỉ có message | Exception có thêm `code` | Bên gọi xử lý lỗi theo `code` ([API §3.2](../05-api/api-specification.md#32-mã-lỗi-nghiệp-vụ)) |
+| Exception chỉ có message | Exception kế thừa `BusinessException`, có thêm loại lỗi và `code` | Bên gọi xử lý lỗi theo `code` ([API §3.2](../05-api/api-specification.md#32-mã-lỗi-nghiệp-vụ)) |
 | H2 | PostgreSQL và Flyway | Cần khóa dòng và ràng buộc của database thật |
 | Unit test dùng mock cho mọi lớp | Unit test cho nghiệp vụ và chỗ có rẽ nhánh; controller và repository kiểm bằng integration test | Mock không chứng minh được câu truy vấn, khóa và ràng buộc |
 
@@ -138,11 +138,18 @@ Template là mẫu CRUD cho một service. dwallet xử lý tiền nên khác �
 ## 6. `common`
 
 ```
-common/src/main/java/com/dwallet/common/
-├── exception/      # mã lỗi, đổi exception thành Problem Details
-├── security/       # kiểm token, lấy user đang đăng nhập
-├── event/          # khung event, outbox, inbox
-└── money/          # số tiền và loại tiền
+common/src/main/
+├── java/com/dwallet/common/
+│   ├── exception/      # BusinessException, ApiExceptionHandler: đổi exception thành Problem Details
+│   ├── security/       # SecurityConfig: kiểm token; CurrentUser: user đang đăng nhập
+│   └── event/          # khung event, outbox, inbox (chưa có)
+└── resources/
+    └── common.yaml     # cấu hình giống nhau ở mọi service
 ```
 
-`common` được tạo khi có service thứ hai cần dùng chung, và chỉ chứa phần nhiều service cùng dùng. Nghiệp vụ của service nào nằm ở service đó.
+Service dùng `common` ở hai chỗ, đều nhìn thấy được trong service đó:
+
+- `Application`: `@SpringBootApplication(scanBasePackages = {"com.dwallet.wallet", "com.dwallet.common"})`
+- `application.yaml`: `spring.config.import: classpath:common.yaml`
+
+`common` chỉ chứa phần nhiều service cùng dùng. Nghiệp vụ của service nào nằm ở service đó.

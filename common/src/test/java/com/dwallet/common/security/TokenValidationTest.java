@@ -1,4 +1,4 @@
-package com.dwallet.wallet.config;
+package com.dwallet.common.security;
 
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.jwk.JWKSet;
@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * Kiểm phần cấu hình token trong application.yaml bằng token ký thật.
+ * Kiểm phần cấu hình token trong common.yaml bằng token ký thật.
  */
 class TokenValidationTest {
 
@@ -112,6 +112,7 @@ class TokenValidationTest {
                 .withInitializer(new ConfigDataApplicationContextInitializer())
                 .withConfiguration(AutoConfigurations.of(OAuth2ResourceServerAutoConfiguration.class))
                 .withPropertyValues(
+                        "spring.config.name=common",
                         "KEYCLOAK_ISSUER_URI=" + ISSUER,
                         "KEYCLOAK_JWKS_URI=http://localhost:" + keycloak.getAddress().getPort() + "/certs")
                 .run(context -> subject[0] = context.getBean(JwtDecoder.class).decode(token).getSubject());

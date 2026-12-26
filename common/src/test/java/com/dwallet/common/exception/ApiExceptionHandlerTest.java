@@ -1,7 +1,8 @@
-package com.dwallet.wallet.infrastructure.adapter.web;
+package com.dwallet.common.exception;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataAccessResourceFailureException;
@@ -29,6 +30,17 @@ class ApiExceptionHandlerTest {
     @MethodSource
     void shouldAskToTryAgainWhenDatabaseIsUnavailable(Exception exception) {
         assertProblem(exception, HttpStatus.SERVICE_UNAVAILABLE, "DEPENDENCY_UNAVAILABLE");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "INVALID, BAD_REQUEST",
+            "REJECTED, UNPROCESSABLE_CONTENT",
+            "NOT_FOUND, NOT_FOUND",
+            "CONFLICT, CONFLICT"
+    })
+    void shouldReturnCodeOfBusinessException(ErrorType type, HttpStatus status) {
+        assertProblem(new BusinessException(type, "SOME_CODE", "message") { }, status, "SOME_CODE");
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.dwallet.wallet.infrastructure.adapter.web;
 
+import com.dwallet.common.security.CurrentUser;
 import com.dwallet.wallet.api.model.WalletDTO;
 import com.dwallet.wallet.application.domain.model.Account;
 import com.dwallet.wallet.application.port.WalletWebPort;
