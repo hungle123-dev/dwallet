@@ -25,6 +25,32 @@ paths:
           description: Not allowed for this role
         '404':
           description: Profile has not been created yet
+    patch:
+      operationId: updateMyProfile
+      description: Changes the name or date of birth. Fields that are not sent stay as they are
+      tags:
+        - users
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/profileUpdateDTO'
+      responses:
+        '200':
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/userDTO'
+        '400':
+          description: Bad request
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Not allowed for this role
+        '404':
+          description: Profile has not been created yet
   /api/v1/users/me/onboarding:
     post:
       operationId: onboard
@@ -56,6 +82,17 @@ paths:
           description: Database is unavailable, send the same request again
 components:
   schemas:
+    profileUpdateDTO:
+      type: object
+      properties:
+        fullName:
+          type: string
+          maxLength: 100
+          # not blank, and PostgreSQL does not store the NUL character
+          pattern: '^[^\x00]*[^\x00\s][^\x00]*$'
+        dateOfBirth:
+          type: string
+          format: date
     userDTO:
       type: object
       required:

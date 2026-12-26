@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDate;
 import java.util.UUID;
 
 @Repository
@@ -20,5 +21,16 @@ public interface UserRepository extends JpaRepository<UserEntity, UUID> {
             ON CONFLICT DO NOTHING
             """)
     int insertIfAbsent(UUID id, String email, String phoneNumber, String fullName);
+
+    //một câu lệnh, nên hai lần sửa cùng lúc không ghi đè trường mà lần kia không đụng tới
+    @Modifying
+    @Query(nativeQuery = true, value = """
+            UPDATE users
+            SET full_name = COALESCE(:fullName, full_name),
+                date_of_birth = COALESCE(CAST(:dateOfBirth AS DATE), date_of_birth),
+                updated_at = now()
+            WHERE id = :id
+            """)
+    void updateProfile(UUID id, String fullName, LocalDate dateOfBirth);
 
 }

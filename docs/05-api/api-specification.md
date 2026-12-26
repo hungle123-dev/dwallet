@@ -87,6 +87,10 @@ Tất cả yêu cầu role `ADMIN` và được ghi audit (FR-ADM-03).
 
 ---
 
+`PATCH /api/v1/users/me` nhận `fullName` (không trống, tối đa 100 ký tự) và `dateOfBirth` (`YYYY-MM-DD`, trong quá khứ, từ năm 1900). Trường không gửi được giữ nguyên. Gửi trường khác, kể cả `email` hay `phoneNumber`, trả `400`.
+
+---
+
 ## 3. Xử lý lỗi
 
 Theo **RFC 9457 Problem Details**, bổ sung trường `code` (mã nghiệp vụ ổn định, client dựa vào mã này để xử lý) và `traceId`.

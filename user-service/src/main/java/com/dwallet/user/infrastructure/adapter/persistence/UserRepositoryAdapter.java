@@ -1,6 +1,7 @@
 package com.dwallet.user.infrastructure.adapter.persistence;
 
 import com.dwallet.user.application.domain.model.NewUser;
+import com.dwallet.user.application.domain.model.ProfileUpdate;
 import com.dwallet.user.application.domain.model.User;
 import com.dwallet.user.application.exception.EmailTakenException;
 import com.dwallet.user.application.exception.PhoneNumberTakenException;
@@ -34,6 +35,11 @@ public class UserRepositoryAdapter implements UserRepositoryPort {
             throw new PhoneNumberTakenException();
         }
         throw new EmailTakenException();
+    }
+
+    @Override
+    public void update(ProfileUpdate update) {
+        repository.updateProfile(update.userId(), update.fullName(), update.dateOfBirth());
     }
 
     private User toDomainObject(UserEntity entity) {

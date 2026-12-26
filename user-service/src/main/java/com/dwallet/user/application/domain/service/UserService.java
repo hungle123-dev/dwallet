@@ -2,7 +2,9 @@ package com.dwallet.user.application.domain.service;
 
 import com.dwallet.user.application.domain.model.NewUser;
 import com.dwallet.user.application.domain.model.OnboardingResult;
+import com.dwallet.user.application.domain.model.ProfileUpdate;
 import com.dwallet.user.application.domain.model.User;
+import com.dwallet.user.application.exception.InvalidDateOfBirthException;
 import com.dwallet.user.application.exception.NotOnboardedException;
 import com.dwallet.user.application.port.UserEventPort;
 import com.dwallet.user.application.port.UserRepositoryPort;
@@ -11,15 +13,21 @@ import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.UUID;
 
 @Service
 @AllArgsConstructor
 public class UserService implements UserWebPort {
 
+    private static final LocalDate EARLIEST_BIRTHDAY = LocalDate.of(1900, 1, 1);
+
     private final UserRepositoryPort port;
 
     private final UserEventPort eventPort;
+
+    private final Clock clock;
 
     @Override
     public User read(UUID id) {
@@ -34,6 +42,18 @@ public class UserService implements UserWebPort {
             eventPort.userRegistered(newUser.id());
         }
         return new OnboardingResult(read(newUser.id()), created);
+    }
+
+    @Override
+    @Transactional
+    public User update(ProfileUpdate update) {
+        var dateOfBirth = update.dateOfBirth();
+        if (dateOfBirth != null
+                && (dateOfBirth.isBefore(EARLIEST_BIRTHDAY) || !dateOfBirth.isBefore(LocalDate.now(clock)))) {
+            throw new InvalidDateOfBirthException();
+        }
+        port.update(update);
+        return read(update.userId());
     }
 
 }
