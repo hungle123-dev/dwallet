@@ -7,7 +7,7 @@
 
 Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mục tiêu và điều kiện hoàn thành của từng milestone nằm ở [Roadmap](roadmap.md). Xong việc nào thì đánh dấu việc đó trong cùng Pull Request.
 
-**Việc tiếp theo:** sao kê ở wallet-service, việc đầu tiên còn lại của M2.
+**Việc tiếp theo:** gửi và nhận event qua Kafka.
 
 ---
 
@@ -28,8 +28,7 @@ Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mụ
 
 - [x] Sổ cái: ghi `TRANSFER`, chống ghi trùng, khóa ví, bút toán không sửa được (FR-TRF-04)
 - [x] Xem số dư ví (FR-WAL-01)
-- [ ] Sao kê, phân trang theo cursor (FR-WAL-02)
-- [ ] Tra lệnh đã ghi `GET /internal/postings` và tra ví `GET /internal/wallets`
+- [x] Sao kê, phân trang theo cursor (FR-WAL-02)
 
 **Gửi và nhận event**
 

@@ -47,7 +47,7 @@ wallet-service/src/main/
 │   │   ├── domain/
 │   │   │   ├── model/                  # Account, LedgerTransaction, LedgerEntry
 │   │   │   └── service/                # WalletService, PostingService
-│   │   ├── usecase/                    # OpenWallet, ReadWallet, PostToLedger
+│   │   ├── usecase/                    # OpenWallet, ReadWallet, ReadStatement, PostToLedger
 │   │   ├── port/                       # WalletWebPort, PostingWebPort, AccountRepositoryPort
 │   │   └── exception/                  # InsufficientFundsException
 │   ├── infrastructure/

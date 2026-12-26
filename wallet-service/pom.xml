@@ -115,6 +115,8 @@
                                 <useSpringBoot4>true</useSpringBoot4>
                                 <useTags>true</useTags>
                                 <openApiNullable>false</openApiNullable>
+                                <!-- tham số sai thì Spring trả 400, không phải 500 -->
+                                <useSpringBuiltInValidation>true</useSpringBuiltInValidation>
                             </configOptions>
                         </configuration>
                     </execution>

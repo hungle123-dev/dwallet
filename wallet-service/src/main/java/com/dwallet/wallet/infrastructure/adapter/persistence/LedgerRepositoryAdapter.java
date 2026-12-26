@@ -3,13 +3,17 @@ package com.dwallet.wallet.infrastructure.adapter.persistence;
 import com.dwallet.wallet.application.domain.model.LedgerEntry;
 import com.dwallet.wallet.application.domain.model.LedgerTransaction;
 import com.dwallet.wallet.application.domain.model.PostingType;
+import com.dwallet.wallet.application.domain.model.StatementLine;
+import com.dwallet.wallet.application.domain.model.StatementQuery;
 import com.dwallet.wallet.application.exception.IdempotencyKeyReusedException;
 import com.dwallet.wallet.application.port.LedgerRepositoryPort;
 import jakarta.persistence.EntityManager;
 import lombok.AllArgsConstructor;
 import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -27,6 +31,15 @@ public class LedgerRepositoryAdapter implements LedgerRepositoryPort {
     @Override
     public Optional<LedgerTransaction> read(UUID referenceId, PostingType postingType) {
         return repository.findByReferenceIdAndPostingType(referenceId, postingType).map(this::toDomainObject);
+    }
+
+    @Override
+    public List<StatementLine> readLines(UUID accountId, StatementQuery query) {
+        return repository.findStatement(
+                        accountId, query.from(), query.to(), query.beforeSeq(), Limit.of(query.limit()))
+                .stream()
+                .map(this::toDomainObject)
+                .toList();
     }
 
     @Override
@@ -66,6 +79,21 @@ public class LedgerRepositoryAdapter implements LedgerRepositoryPort {
                 .direction(entity.getDirection())
                 .amount(entity.getAmount())
                 .balanceAfter(entity.getBalanceAfter())
+                .build();
+    }
+
+    private StatementLine toDomainObject(StatementRow row) {
+        return StatementLine.builder()
+                .entryId(row.entryId())
+                .accountSeq(row.accountSeq())
+                .referenceId(row.referenceId())
+                .postingType(row.postingType())
+                .direction(row.direction())
+                .amount(row.amount())
+                .balanceAfter(row.balanceAfter())
+                .currency(row.currency())
+                .description(row.description())
+                .createdAt(row.createdAt())
                 .build();
     }
 
