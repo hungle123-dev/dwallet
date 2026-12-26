@@ -26,6 +26,52 @@ paths:
           description: Not allowed for this role
         '404':
           description: Wallet has not been created yet
+  /api/v1/wallets/me/statement:
+    get:
+      operationId: getMyStatement
+      description: Returns the entries of the signed-in user's wallet, newest first
+      tags:
+        - wallets
+      parameters:
+        - name: from
+          in: query
+          description: First day to include, Vietnam time
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          description: Last day to include, Vietnam time
+          schema:
+            type: string
+            format: date
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+        - name: cursor
+          in: query
+          description: nextCursor of the previous page
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/statementDTO'
+        '400':
+          description: Bad request
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Not allowed for this role
+        '404':
+          description: Wallet has not been created yet
   /internal/postings:
     post:
       operationId: postPosting
@@ -77,6 +123,49 @@ components:
           type: string
         balance:
           $ref: '#/components/schemas/moneyDTO'
+    statementDTO:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/statementLineDTO'
+        nextCursor:
+          description: Missing or null on the last page
+          type: string
+          nullable: true
+    statementLineDTO:
+      type: object
+      required:
+        - entryId
+        - transactionReferenceId
+        - postingType
+        - direction
+        - amount
+        - balanceAfter
+        - createdAt
+      properties:
+        entryId:
+          type: string
+          format: uuid
+        transactionReferenceId:
+          type: string
+          format: uuid
+        postingType:
+          type: string
+        direction:
+          type: string
+        amount:
+          $ref: '#/components/schemas/moneyDTO'
+        balanceAfter:
+          $ref: '#/components/schemas/moneyDTO'
+        description:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
     postingRequestDTO:
       type: object
       required:

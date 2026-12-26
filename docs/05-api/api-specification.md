@@ -82,9 +82,7 @@ Tất cả yêu cầu role `ADMIN` và được ghi audit (FR-ADM-03).
 | GET | `/internal/users/{id}` | user | transaction |
 | GET | `/internal/users?phone=` | user | transaction |
 | POST | `/internal/users/{id}/pin/verify` | user | transaction |
-| GET | `/internal/wallets?ownerId=` | wallet | transaction |
 | POST | `/internal/postings` | wallet | transaction |
-| GET | `/internal/postings?referenceId=&postingType=` | wallet | transaction (recovery) |
 | POST | `/internal/payments` | payment | transaction |
 
 ---
@@ -247,6 +245,14 @@ Client poll `GET /api/v1/transactions/{id}`.
 
 ### 4.4 `GET /api/v1/wallets/me/statement?limit=2`
 
+| Tham số | Quy tắc |
+|---|---|
+| `from`, `to` | Không bắt buộc. Ngày `YYYY-MM-DD` theo giờ Việt Nam, tính cả hai đầu |
+| `limit` | Mặc định 20, từ 1 tới 100 |
+| `cursor` | `nextCursor` của trang trước; không gửi nghĩa là trang đầu |
+
+Mới nhất trước. `nextCursor` là `null` ở trang cuối. Chưa có ví thì `404 RESOURCE_NOT_FOUND`.
+
 ```json
 {
   "items": [
@@ -269,7 +275,7 @@ Client poll `GET /api/v1/transactions/{id}`.
 
 Caller gửi **lệnh nghiệp vụ**, không gửi bút toán. wallet-service tự suy ra tài khoản nào bị trừ, tài khoản nào được cộng theo [SDD §3.2](../03-design/service-design.md#32-luật-ghi-sổ). Nếu caller được gửi thẳng bút toán, một bug hay một service bị chiếm quyền có thể gửi "trừ tài khoản hệ thống, cộng ví tôi", tức là tự in tiền.
 
-> Hiện mới có `POST` với `TRANSFER` và `TOPUP_CREDIT`, chưa có `fee`. Các loại lệnh khác, `fee` và `GET /internal/postings` là thiết kế, làm cùng luồng rút tiền.
+> Hiện mới có `POST` với `TRANSFER` và `TOPUP_CREDIT`, chưa có `fee`. Các loại lệnh khác và `fee` là thiết kế, làm cùng luồng rút tiền.
 
 ```json
 {
@@ -310,7 +316,7 @@ Caller gửi **lệnh nghiệp vụ**, không gửi bút toán. wallet-service t
   }
   ```
 
-  Body là posting đã ghi, không có `description`: đó là chữ của caller, caller đã có. `GET /internal/postings?referenceId=&postingType=` trả đúng body này, hoặc `404 RESOURCE_NOT_FOUND` nếu chưa ghi.
+  Body là posting đã ghi, không có `description`: đó là chữ của caller, caller đã có. Muốn biết một lệnh đã ghi chưa thì gửi lại đúng lệnh đó.
 - `400`: `VALIDATION_ERROR`, lệnh sai cấu trúc (kể cả `amount + fee` quá lớn), hoặc `WITHDRAW_RELEASE`/`WITHDRAW_SETTLE` khác ví, số tiền hay phí của `WITHDRAW_HOLD`.
 - `422`: `INSUFFICIENT_FUNDS`, `WALLET_LOCKED`, `SELF_TRANSFER_NOT_ALLOWED`, `IDEMPOTENCY_KEY_REUSED`. Không ghi bút toán nào, đừng gửi lại.
 - `422 WALLET_NOT_FOUND`: user có nhưng ví chưa được tạo xong (tạo bất đồng bộ, ≤ 5 giây, SDD §3.5). Không ghi gì. Khác các mã 422 ở trên, đây là trạng thái tạm thời: gửi lại **đúng** lệnh này sau vài giây. Với `TOPUP_CREDIT` thì bắt buộc gửi lại (BR-10).

@@ -37,6 +37,7 @@ expect 200 GET /api/v1/users/me '"phoneNumber":"+84900000001"' "$alice"
 
 # wallet-service trả lời, dù alice chưa có ví.
 expect '404|200' GET /api/v1/wallets/me '"' "$alice"
+expect '404|200' GET /api/v1/wallets/me/statement '"' "$alice"
 
 expect 404 POST /internal/postings '"code":"RESOURCE_NOT_FOUND"' "$service"
 

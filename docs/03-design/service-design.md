@@ -284,7 +284,7 @@ Giao dịch `FAILED` thì `releaseLimit` trả lại hạn mức (compensation b
 - Gọi REST tới wallet bị timeout thì **không biết** kết quả (có thể đã ghi sổ). Vì vậy:
   1. Retry tối đa 3 lần với **cùng `referenceId`**. wallet-service idempotent nên an toàn.
   2. Vẫn lỗi thì giữ `PROCESSING`, trả `202 Accepted` cho client.
-  3. **RecoveryJob** (mỗi 1 phút) quét giao dịch ở trạng thái trung gian quá 5 phút, gọi `GET /internal/postings?referenceId=&postingType=` để hỏi kết quả, rồi tiếp tục hoặc kết thúc saga.
+  3. **RecoveryJob** (mỗi 1 phút) quét giao dịch ở trạng thái trung gian quá 5 phút và **gửi lại đúng lệnh ghi sổ**. wallet-service trả kết quả cũ nếu lệnh đã ghi, nên không cần hỏi trước; rồi job tiếp tục hoặc kết thúc saga.
 - Circuit breaker đang mở thì lệnh chưa hề được gửi đi: trả `503 DEPENDENCY_UNAVAILABLE` ngay, không tạo giao dịch.
 - Topup ở `AWAITING_PAYMENT` quá `expiresAt` thì `EXPIRED` (ExpiryJob).
 - Chạy nhiều instance: job dùng **ShedLock** (hoặc `SELECT ... FOR UPDATE SKIP LOCKED`) để không xử lý trùng.
