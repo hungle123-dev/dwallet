@@ -5,6 +5,7 @@ import com.dwallet.transaction.application.domain.model.Party;
 import com.dwallet.transaction.application.exception.ServiceUnavailableException;
 import com.dwallet.transaction.application.exception.UserServiceRejectedException;
 import com.dwallet.transaction.application.port.UserServicePort;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -20,14 +21,31 @@ public class UserServiceClient implements UserServicePort {
 
     private static final String SERVICE = "user-service";
 
+    //tra người nhận chỉ đọc nên gọi lại được
+    private static final int LOOKUP_ATTEMPTS = 3;
+
     private final RestClient restClient;
 
-    public UserServiceClient(RestClient userRestClient) {
+    private final CircuitBreaker circuitBreaker;
+
+    public UserServiceClient(RestClient userRestClient, CircuitBreaker userCircuitBreaker) {
         this.restClient = userRestClient;
+        this.circuitBreaker = userCircuitBreaker;
     }
 
     @Override
     public Optional<Party> findByPhoneNumber(String phoneNumber) {
+        for (int attempt = 1; attempt < LOOKUP_ATTEMPTS; attempt++) {
+            try {
+                return lookUp(phoneNumber);
+            } catch (ServiceUnavailableException e) {
+                //thử lại
+            }
+        }
+        return lookUp(phoneNumber);
+    }
+
+    private Optional<Party> lookUp(String phoneNumber) {
         return call(() -> restClient.get()
                 .uri("/internal/users?phone={phone}", phoneNumber)
                 .exchange((request, response) -> {
@@ -64,7 +82,7 @@ public class UserServiceClient implements UserServicePort {
     //mọi thứ không phải câu trả lời rõ ràng đều là "chưa dùng được", gửi lại sau
     private <T> T call(Supplier<T> request) {
         try {
-            return request.get();
+            return circuitBreaker.executeSupplier(request);
         } catch (UserServiceRejectedException e) {
             throw e;
         } catch (RuntimeException e) {

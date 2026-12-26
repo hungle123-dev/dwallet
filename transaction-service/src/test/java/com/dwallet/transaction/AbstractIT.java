@@ -1,6 +1,7 @@
 package com.dwallet.transaction;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.restassured.RestAssured;
 import io.restassured.specification.RequestSpecification;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,6 +50,9 @@ public abstract class AbstractIT {
     @Autowired
     protected JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private List<CircuitBreaker> circuitBreakers;
+
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
         registry.add("TRANSACTION_DB_URL", POSTGRES::getJdbcUrl);
@@ -68,6 +72,8 @@ public abstract class AbstractIT {
     void setUp() {
         RestAssured.port = this.port;
         SERVICES.resetAll();
+        //lỗi giả của test trước không được làm test sau bị chặn
+        circuitBreakers.forEach(CircuitBreaker::reset);
         SERVICES.stubFor(post(urlEqualTo("/token")).willReturn(okJson(
                 "{\"access_token\":\"service-token\",\"token_type\":\"Bearer\",\"expires_in\":300}")));
 

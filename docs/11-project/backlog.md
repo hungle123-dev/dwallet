@@ -7,7 +7,7 @@
 
 Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mục tiêu và điều kiện hoàn thành của từng milestone nằm ở [Roadmap](roadmap.md). Xong việc nào thì đánh dấu việc đó trong cùng Pull Request.
 
-**Việc tiếp theo:** gọi lại và khôi phục giao dịch treo.
+**Việc tiếp theo:** danh sách và chi tiết giao dịch.
 
 ---
 
@@ -48,7 +48,7 @@ Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mụ
 - [x] Chuyển tiền: tra người nhận, kiểm PIN, gọi wallet-service (FR-TRF-01, FR-TRF-02)
 - [x] `Idempotency-Key` (FR-TRF-03)
 - [x] Hạn mức mỗi giao dịch và mỗi ngày (FR-TRF-04)
-- [ ] Timeout, gọi lại và circuit breaker khi gọi service khác
+- [x] Timeout, gọi lại và circuit breaker khi gọi service khác, job khôi phục giao dịch treo
 - [ ] Danh sách và chi tiết giao dịch (FR-TXN-01, FR-TXN-02)
 
 ## M3: Thông báo
@@ -67,7 +67,7 @@ Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mụ
 - [ ] Luồng nạp tiền, gồm cả hết hạn và thanh toán đến muộn (FR-TOP-01, FR-TOP-03, FR-TOP-04)
 - [ ] KYC giả lập (FR-USR-04)
 - [ ] Luồng rút tiền, hoàn tiền khi chi hộ thất bại (FR-WDR-01..04)
-- [ ] Job khôi phục giao dịch treo (FR-REC-03)
+- [ ] Job khôi phục giao dịch nạp và rút bị treo (FR-REC-03)
 - [ ] Job kiểm bất biến sổ cái (FR-REC-02)
 - [ ] Đối soát hằng ngày (FR-REC-01)
 - [ ] Admin: khóa ví, tìm giao dịch, đảo giao dịch, audit log (FR-WAL-03, FR-ADM-01..03)

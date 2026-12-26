@@ -12,6 +12,7 @@ import com.dwallet.transaction.application.exception.IdempotencyKeyReusedExcepti
 import com.dwallet.transaction.application.exception.LimitExceededException;
 import com.dwallet.transaction.application.exception.RecipientNotFoundException;
 import com.dwallet.transaction.application.exception.SelfTransferException;
+import com.dwallet.transaction.application.exception.ServiceUnavailableException;
 import com.dwallet.transaction.application.port.LimitUsagePort;
 import com.dwallet.transaction.application.port.TransactionRepositoryPort;
 import com.dwallet.transaction.application.port.UserServicePort;
@@ -37,6 +38,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -79,6 +81,7 @@ class TransferServiceTest {
         });
         when(repository.lock(any())).thenAnswer(invocation -> Optional.of(stored));
         when(limitUsage.reserve(any(), any(), anyLong(), anyLong())).thenReturn(true);
+        when(wallets.isAvailable()).thenReturn(true);
     }
 
     @Test
@@ -186,7 +189,7 @@ class TransferServiceTest {
         service.transfer(command().build());
         service.transfer(command().pin("640285").build());
 
-        verify(repository, org.mockito.Mockito.times(2)).create(captor.capture());
+        verify(repository, times(2)).create(captor.capture());
         assertEquals(captor.getAllValues().get(0).getRequestHash(), captor.getAllValues().get(1).getRequestHash());
     }
 
@@ -226,6 +229,44 @@ class TransferServiceTest {
 
         assertThrows(LimitExceededException.class, () -> service.transfer(command().build()));
         verify(wallets, never()).post(any());
+    }
+
+    @Test
+    void shouldSendPostingAgainUntilAnswerIsClear() {
+        when(wallets.post(any())).thenReturn(PostingOutcome.unknown(), PostingOutcome.posted());
+
+        var result = service.transfer(command().build());
+
+        assertEquals(TransactionStatus.COMPLETED, result.getStatus());
+        verify(wallets, times(2)).post(any());
+    }
+
+    @Test
+    void shouldNotFailWhenRejectionComesAfterUnknownResult() {
+        when(wallets.post(any()))
+                .thenReturn(PostingOutcome.unknown(), PostingOutcome.rejected("INSUFFICIENT_FUNDS"));
+
+        var result = service.transfer(command().build());
+
+        assertEquals(TransactionStatus.PROCESSING, result.getStatus());
+    }
+
+    @Test
+    void shouldGiveUpAfterThreeAttempts() {
+        when(wallets.post(any())).thenReturn(PostingOutcome.unknown());
+
+        service.transfer(command().build());
+
+        verify(wallets, times(3)).post(any());
+    }
+
+    @Test
+    void shouldNotCreateTransactionWhileLedgerIsUnavailable() {
+        when(wallets.isAvailable()).thenReturn(false);
+
+        assertThrows(ServiceUnavailableException.class, () -> service.transfer(command().build()));
+        verify(users, never()).verifyPin(any(), any());
+        verify(repository, never()).create(any());
     }
 
     private TransferCommand.TransferCommandBuilder command() {
