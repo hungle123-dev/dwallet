@@ -1,0 +1,87 @@
+# Backlog
+
+| | |
+|---|---|
+| **Phiên bản** | 0.1 (Draft) |
+| **Cập nhật** | 2026-12-26 |
+
+Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mục tiêu và điều kiện hoàn thành của từng milestone nằm ở [Roadmap](roadmap.md). Xong việc nào thì đánh dấu việc đó trong cùng Pull Request.
+
+**Việc tiếp theo:** Docker Compose của M1.
+
+---
+
+## M1: Skeleton
+
+- [ ] Docker Compose: PostgreSQL (mỗi service một database và user), Kafka, Redis, Keycloak, Mailpit; kèm `.env.example`
+- [ ] Keycloak realm import sẵn: client, role `USER`, `ADMIN`, `INTERNAL_SERVICE`, user mẫu (FR-AUTH-01..03)
+- [ ] Chạy wallet-service với token Keycloak thật
+- [ ] CI: build và test mỗi Pull Request, quét secret
+- [ ] Module `common`: chuyển phần xử lý lỗi và kiểm token từ wallet-service sang
+- [ ] user-service: tạo hồ sơ (onboarding) và xem hồ sơ `GET /api/v1/users/me` (FR-USR-01, FR-USR-02)
+- [ ] api-gateway: định tuyến, kiểm token, chặn `/internal/**`
+
+## M2: Ledger, ví và chuyển tiền
+
+**wallet-service**
+
+- [x] Sổ cái: ghi `TRANSFER`, chống ghi trùng, khóa ví, bút toán không sửa được (FR-TRF-04)
+- [x] Xem số dư ví (FR-WAL-01)
+- [ ] Sao kê, phân trang theo cursor (FR-WAL-02)
+- [ ] Tra lệnh đã ghi `GET /internal/postings` và tra ví `GET /internal/wallets`
+
+**Gửi và nhận event**
+
+- [ ] Outbox và inbox trong `common`, message lỗi vào DLT
+- [ ] user-service gửi `UserRegistered`, wallet-service nhận và tự mở ví (FR-USR-01)
+
+**user-service**
+
+- [ ] Cập nhật họ tên, ngày sinh (FR-USR-02)
+- [ ] Đặt, đổi và kiểm PIN, khóa sau 5 lần sai (FR-USR-03)
+- [ ] Tra người nhận theo số điện thoại, tên đã che (FR-USR-05)
+
+**transaction-service**
+
+- [ ] Khung service: bảng giao dịch, máy trạng thái, lịch sử trạng thái
+- [ ] Chuyển tiền: tra người nhận, kiểm PIN, gọi wallet-service (FR-TRF-01, FR-TRF-02)
+- [ ] `Idempotency-Key` (FR-TRF-03)
+- [ ] Hạn mức mỗi giao dịch và mỗi ngày (FR-TRF-04)
+- [ ] Timeout, gọi lại và circuit breaker khi gọi service khác
+- [ ] Danh sách và chi tiết giao dịch (FR-TXN-01, FR-TXN-02)
+
+## M3: Thông báo
+
+- [ ] transaction-service gửi `TransactionCompleted`, `TransactionFailed`
+- [ ] notification-service gửi email, không gửi trùng (FR-TRF-05)
+- [ ] Retry topic và script gửi lại message từ DLT
+
+## M4: Nạp, rút và đối soát
+
+- [x] Sổ cái: ghi `TOPUP_CREDIT`
+- [ ] Sổ cái: giữ tiền, hoàn tiền, quyết toán lần rút và phí
+- [ ] payment-simulator
+- [ ] payment-service: tạo phiên thanh toán, nhận webhook có chữ ký (FR-TOP-02)
+- [ ] Luồng nạp tiền, gồm cả hết hạn và thanh toán đến muộn (FR-TOP-01, FR-TOP-03, FR-TOP-04)
+- [ ] KYC giả lập (FR-USR-04)
+- [ ] Luồng rút tiền, hoàn tiền khi chi hộ thất bại (FR-WDR-01..04)
+- [ ] Job khôi phục giao dịch treo (FR-REC-03)
+- [ ] Job kiểm bất biến sổ cái (FR-REC-02)
+- [ ] Đối soát hằng ngày (FR-REC-01)
+- [ ] Admin: khóa ví, tìm giao dịch, đảo giao dịch, audit log (FR-WAL-03, FR-ADM-01..03)
+
+## M5: Hardening
+
+- [ ] Tracing xuyên REST và Kafka
+- [ ] Metric, dashboard và cảnh báo
+- [ ] Giới hạn tần suất ở gateway
+- [ ] Che dữ liệu nhạy cảm trong log
+- [ ] Tách user database chạy migration và user của ứng dụng
+- [ ] Bộ test bảo mật, chạy 2 instance wallet-service
+
+## M6: Showcase
+
+- [ ] Helm chart, chạy trên kind
+- [ ] Load test bằng k6, ghi kết quả vào README
+- [ ] Demo tắt wallet-service giữa lúc load test, chứng minh không sai tiền
+- [ ] README hoàn chỉnh, có GIF demo

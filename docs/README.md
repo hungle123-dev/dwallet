@@ -21,6 +21,7 @@
 | 09 | [Test Strategy](09-testing/test-strategy.md) | **Làm sao biết** hệ thống chạy đúng? | Dev, QA |
 | 10 | [Deployment & Operations](10-operations/deployment-and-operations.md) | **Chạy, giám sát, xử lý sự cố** thế nào? | DevOps, dev |
 | 11 | [Roadmap](11-project/roadmap.md) | **Làm gì trước, làm gì sau**? | Tất cả |
+| 11b | [Backlog](11-project/backlog.md) | **Việc nào xong, việc nào tiếp theo**? | Dev |
 | — | [Glossary](glossary.md) | Thuật ngữ nghĩa là gì? | Tất cả |
 
 ## Gợi ý thứ tự đọc
