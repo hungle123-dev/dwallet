@@ -5,8 +5,11 @@ import com.dwallet.transaction.application.domain.model.TransactionStatus;
 import com.dwallet.transaction.application.port.TransactionRepositoryPort;
 import lombok.AllArgsConstructor;
 import org.hibernate.id.uuid.UuidVersion7Strategy;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Component;
 import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -39,6 +42,20 @@ public class TransactionRepositoryAdapter implements TransactionRepositoryPort {
     @Override
     public Optional<Transaction> lock(UUID id) {
         return repository.lock(id).map(this::toDomainObject);
+    }
+
+    @Override
+    public List<Transaction> findProcessingBefore(Instant updatedBefore, int limit) {
+        return repository.findByStatusAndUpdatedAtBeforeOrderByUpdatedAt(
+                        TransactionStatus.PROCESSING, updatedBefore, Limit.of(limit))
+                .stream()
+                .map(this::toDomainObject)
+                .toList();
+    }
+
+    @Override
+    public void removeIdempotencyKeysBefore(Instant createdBefore) {
+        repository.removeIdempotencyKeys(createdBefore);
     }
 
     @Override

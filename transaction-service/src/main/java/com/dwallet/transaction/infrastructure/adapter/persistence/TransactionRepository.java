@@ -1,11 +1,15 @@
 package com.dwallet.transaction.infrastructure.adapter.persistence;
 
+import com.dwallet.transaction.application.domain.model.TransactionStatus;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -17,6 +21,17 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from TransactionEntity t where t.id = :id")
     Optional<TransactionEntity> lock(UUID id);
+
+    List<TransactionEntity> findByStatusAndUpdatedAtBeforeOrderByUpdatedAt(
+            TransactionStatus status, Instant updatedBefore, Limit limit);
+
+    @Modifying
+    @Query("""
+            update TransactionEntity t set t.idempotencyKey = null
+            where t.idempotencyKey is not null and t.createdAt < :createdBefore
+                and t.status <> com.dwallet.transaction.application.domain.model.TransactionStatus.PROCESSING
+            """)
+    void removeIdempotencyKeys(Instant createdBefore);
 
     //không ghi gì nếu Idempotency-Key đã được dùng, kể cả bởi request đang chạy cùng lúc
     @Modifying

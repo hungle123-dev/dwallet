@@ -39,6 +39,9 @@
         <!-- test -->
         <rest-assured.version>6.3.0</rest-assured.version>
         <wiremock.version>3.13.3</wiremock.version>
+
+        <!-- resilience -->
+        <resilience4j.version>2.4.0</resilience4j.version>
         <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
     </properties>
 

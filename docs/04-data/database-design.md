@@ -147,9 +147,8 @@ CREATE UNIQUE INDEX uq_transactions_idempotency ON transactions (user_id, idempo
 CREATE INDEX idx_transactions_user_created ON transactions (user_id, created_at DESC, id DESC);
 CREATE INDEX idx_transactions_counterparty_created ON transactions (counterparty_user_id, created_at DESC)
     WHERE counterparty_user_id IS NOT NULL;
--- Recovery/expiry job: chỉ index giao dịch đang dang dở
-CREATE INDEX idx_transactions_in_flight ON transactions (status, updated_at)
-    WHERE status NOT IN ('COMPLETED','FAILED','EXPIRED','REVERSED');
+-- Job khôi phục: chỉ index giao dịch chưa xong
+CREATE INDEX idx_transactions_processing ON transactions (updated_at) WHERE status = 'PROCESSING';
 
 CREATE TABLE transaction_status_history (
     id              UUID PRIMARY KEY,

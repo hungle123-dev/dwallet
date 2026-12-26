@@ -283,12 +283,14 @@ Chạy cùng transaction với lúc tạo giao dịch: vượt hạn mức thì 
 
 ### 4.6 Xử lý timeout và khôi phục (Recovery)
 - Gọi REST tới wallet bị timeout thì **không biết** kết quả (có thể đã ghi sổ). Vì vậy:
-  1. Retry tối đa 3 lần với **cùng `referenceId`**. wallet-service idempotent nên an toàn.
-  2. Vẫn lỗi thì giữ `PROCESSING`, trả `202 Accepted` cho client.
-  3. **RecoveryJob** (mỗi 1 phút) quét giao dịch ở trạng thái trung gian quá 5 phút và **gửi lại đúng lệnh ghi sổ**. wallet-service trả kết quả cũ nếu lệnh đã ghi, nên không cần hỏi trước; rồi job tiếp tục hoặc kết thúc saga.
-- Circuit breaker đang mở thì lệnh chưa hề được gửi đi: trả `503 DEPENDENCY_UNAVAILABLE` ngay, không tạo giao dịch.
-- Topup ở `AWAITING_PAYMENT` quá `expiresAt` thì `EXPIRED` (ExpiryJob).
-- Chạy nhiều instance: job dùng **ShedLock** (hoặc `SELECT ... FOR UPDATE SKIP LOCKED`) để không xử lý trùng.
+  1. Gửi tối đa 3 lần với **cùng `referenceId`**, giãn cách ngẫu nhiên. wallet-service idempotent nên an toàn.
+  2. Đã có một lần không rõ kết quả thì lời từ chối ở lần sau **chưa** kết luận được: lệnh cũ có thể vẫn đang chờ khóa và ghi sau đó.
+  3. Vẫn chưa rõ thì giữ `PROCESSING`, trả `202 Accepted`.
+  4. **RecoveryJob** (mỗi 1 phút) quét giao dịch `PROCESSING` quá 5 phút và **gửi lại đúng lệnh ghi sổ**. wallet-service trả kết quả cũ nếu lệnh đã ghi, nên không cần hỏi trước; lúc này lời từ chối là kết luận.
+- Circuit breaker (mỗi service được gọi một cái): quá nửa trong 20 lời gọi gần nhất bị lỗi thì ngừng gọi 10 giây. Đang ngừng gọi wallet-service lúc nhận request thì trả `503 DEPENDENCY_UNAVAILABLE` và không tạo giao dịch.
+- Lời gọi kiểm PIN không bao giờ gửi lại, vì mỗi lần sai đều bị đếm.
+- Chạy nhiều instance: hai job cùng xử lý một giao dịch không sao, vì sổ cái chống ghi trùng và đổi trạng thái có khóa dòng.
+- Topup ở `AWAITING_PAYMENT` quá `expiresAt` thì `EXPIRED` (ExpiryJob, M4).
 
 ### 4.7 Reversal (Admin)
 1. Kiểm tra: tx là `TRANSFER`, `COMPLETED`, ≤ 30 ngày (BR-12), có `reason`.

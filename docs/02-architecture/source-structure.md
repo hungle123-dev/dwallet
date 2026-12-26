@@ -72,6 +72,7 @@ wallet-service/src/main/
 | `infrastructure/adapter/persistence` | Lưu và đọc database, đổi giữa entity và model |
 | `infrastructure/adapter/messaging` | Gửi và nhận message Kafka |
 | `infrastructure/adapter/client` | Gọi sang service khác hoặc cổng thanh toán |
+| `infrastructure/adapter/job` | Việc chạy định kỳ |
 
 Chỉ tạo thư mục khi có code để đặt vào. transaction-service và payment-service có thêm `client`; notification-service không có `web`. api-gateway không có nghiệp vụ nên chỉ có `config`; các route khai báo trong `application.yaml`.
 

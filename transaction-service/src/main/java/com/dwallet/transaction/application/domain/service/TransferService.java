@@ -1,6 +1,7 @@
 package com.dwallet.transaction.application.domain.service;
 
 import com.dwallet.transaction.application.domain.model.Party;
+import com.dwallet.transaction.application.domain.model.PostingOutcome;
 import com.dwallet.transaction.application.domain.model.Transaction;
 import com.dwallet.transaction.application.domain.model.TransactionStatus;
 import com.dwallet.transaction.application.domain.model.TransactionType;
@@ -8,6 +9,7 @@ import com.dwallet.transaction.application.domain.model.TransferCommand;
 import com.dwallet.transaction.application.exception.AmountTooSmallException;
 import com.dwallet.transaction.application.exception.IdempotencyKeyReusedException;
 import com.dwallet.transaction.application.exception.RecipientNotFoundException;
+import com.dwallet.transaction.application.exception.ServiceUnavailableException;
 import com.dwallet.transaction.application.exception.SelfTransferException;
 import com.dwallet.transaction.application.port.TransactionRepositoryPort;
 import com.dwallet.transaction.application.port.TransferWebPort;
@@ -19,13 +21,17 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.HexFormat;
+import java.util.concurrent.ThreadLocalRandom;
 
 @Service
 @AllArgsConstructor
 public class TransferService implements TransferWebPort {
 
     private static final long MINIMUM_AMOUNT = 1_000;
+
+    private static final int POSTING_ATTEMPTS = 3;
 
     private final TransactionRepositoryPort repositoryPort;
 
@@ -48,6 +54,11 @@ public class TransferService implements TransferWebPort {
             return replay(existing.get(), requestHash);
         }
 
+        //sổ cái đang không dùng được thì từ chối sớm, chưa tạo gì
+        if (!walletPort.isAvailable()) {
+            throw new ServiceUnavailableException("wallet-service", null);
+        }
+
         //kiểm hết rồi mới tạo giao dịch: PIN không được lưu nên không kiểm lại về sau được
         var recipient = userPort.findByPhoneNumber(command.getRecipientPhone())
                 .orElseThrow(RecipientNotFoundException::new);
@@ -67,12 +78,36 @@ public class TransferService implements TransferWebPort {
     }
 
     private Transaction post(Transaction transaction) {
-        var outcome = walletPort.post(transaction);
+        var outcome = sendPosting(transaction);
         return switch (outcome.result()) {
             case POSTED -> recorder.complete(transaction.getId());
             case REJECTED -> recorder.fail(transaction.getId(), outcome.code());
             case UNKNOWN -> transaction;
         };
+    }
+
+    //gửi lại được vì sổ cái không ghi trùng
+    private PostingOutcome sendPosting(Transaction transaction) {
+        var outcome = walletPort.post(transaction);
+        for (int attempt = 1; attempt < POSTING_ATTEMPTS && outcome.result() == PostingOutcome.Result.UNKNOWN;
+             attempt++) {
+            pause(attempt);
+            outcome = walletPort.post(transaction);
+            //lần trước có thể vẫn đang chờ và ghi sau đó, nên lời từ chối lúc này chưa kết luận được
+            if (outcome.result() == PostingOutcome.Result.REJECTED) {
+                return PostingOutcome.unknown();
+            }
+        }
+        return outcome;
+    }
+
+    //giãn cách tăng dần và lệch ngẫu nhiên, để các request không gửi lại cùng một lúc
+    private void pause(int attempt) {
+        try {
+            Thread.sleep(Duration.ofMillis(attempt * ThreadLocalRandom.current().nextLong(100, 200)));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private Transaction replay(Transaction transaction, String requestHash) {

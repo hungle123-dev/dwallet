@@ -146,7 +146,7 @@ flowchart LR
 
 ### RB-02: TransactionsStuck
 1. Query: `SELECT id, type, status, updated_at FROM transactions WHERE status NOT IN (...) AND updated_at < now() - interval '15 minutes';`
-2. Kiểm tra RecoveryJob có chạy không (log, bảng `shedlock`).
+2. Kiểm tra RecoveryJob có chạy không (log).
 3. Kiểm tra service phụ thuộc (wallet, payment) và circuit breaker.
 4. Với từng tx: tra bảng `ledger_transactions` theo `reference_id` để biết sổ đã ghi chưa, rồi để RecoveryJob tiếp tục, hoặc xử lý thủ công qua admin API.
 
