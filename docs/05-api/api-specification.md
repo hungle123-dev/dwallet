@@ -34,7 +34,7 @@
 
 | Method | Path | Mô tả | Role | FR |
 |---|---|---|---|---|
-| POST | `/api/v1/users/me/onboarding` | Tạo hồ sơ từ JWT (idempotent) | USER | FR-USR-01 |
+| POST | `/api/v1/users/me/onboarding` | Tạo hồ sơ từ JWT. `201` lần đầu, `200` nếu đã có | USER | FR-USR-01 |
 | GET | `/api/v1/users/me` | Xem hồ sơ | USER | FR-USR-02 |
 | PATCH | `/api/v1/users/me` | Cập nhật họ tên, ngày sinh | USER | FR-USR-02 |
 | PUT | `/api/v1/users/me/pin` | Thiết lập / đổi PIN | USER | FR-USR-03 |
@@ -151,6 +151,7 @@ Hiện wallet-service chưa trả `type`, `instance`, `traceId` và `errors`.
 | `WEAK_PIN` | 422 | PIN quá dễ đoán: lặp số, tuần tự (`123456`) hoặc nằm trong danh sách PIN phổ biến |
 | `NOT_ONBOARDED` | 404 | Đã đăng nhập nhưng chưa tạo hồ sơ. Client gọi `POST /api/v1/users/me/onboarding` trước |
 | `PHONE_NUMBER_TAKEN` | 409 | SĐT đã được tài khoản khác đăng ký |
+| `EMAIL_TAKEN` | 409 | Email đã được tài khoản khác đăng ký |
 | `INVALID_STATE_TRANSITION` | 409 | Ví dụ đảo giao dịch không ở trạng thái `COMPLETED`; hoàn tiền hoặc quyết toán một lệnh rút chưa được giữ tiền, hoặc đã kết thúc theo hướng kia |
 | `REVERSAL_WINDOW_EXPIRED` | 422 | Quá 30 ngày (BR-12) |
 | `DEPENDENCY_UNAVAILABLE` | 503 | Database hoặc service phụ thuộc không sẵn sàng, hoặc ví đang bị lệnh khác khóa quá lâu. Gửi lại đúng request đó |

@@ -1,0 +1,42 @@
+package com.dwallet.user.infrastructure.adapter.web;
+
+import com.dwallet.common.security.CurrentUser;
+import com.dwallet.user.api.model.UserDTO;
+import com.dwallet.user.application.domain.model.NewUser;
+import com.dwallet.user.application.domain.model.OnboardingResult;
+import com.dwallet.user.application.domain.model.User;
+import com.dwallet.user.application.port.UserWebPort;
+import lombok.AllArgsConstructor;
+import org.springframework.stereotype.Component;
+
+@Component
+@AllArgsConstructor
+public class UserWebAdapter {
+
+    private final UserWebPort port;
+
+    private final CurrentUser currentUser;
+
+    public UserDTO getMyProfile() {
+        return toDTO(port.read(currentUser.id()));
+    }
+
+    public OnboardingResult onboard() {
+        return port.onboard(new NewUser(
+                currentUser.id(),
+                currentUser.claim("email"),
+                currentUser.claim("phone_number"),
+                currentUser.claim("name")));
+    }
+
+    public UserDTO toDTO(User user) {
+        return new UserDTO()
+                .id(user.getId())
+                .email(user.getEmail())
+                .phoneNumber(user.getPhoneNumber())
+                .fullName(user.getFullName())
+                .dateOfBirth(user.getDateOfBirth())
+                .kycStatus(user.getKycStatus().name());
+    }
+
+}

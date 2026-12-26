@@ -1,0 +1,80 @@
+openapi: 3.0.0
+info:
+  version: 1.0.0
+  title: User API
+  description: User profiles
+tags:
+  - name: users
+paths:
+  /api/v1/users/me:
+    get:
+      operationId: getMyProfile
+      description: Returns the profile of the signed-in user
+      tags:
+        - users
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/userDTO'
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Not allowed for this role
+        '404':
+          description: Profile has not been created yet
+  /api/v1/users/me/onboarding:
+    post:
+      operationId: onboard
+      description: Creates the profile from the access token. Sending it again returns the existing profile
+      tags:
+        - users
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/userDTO'
+        '200':
+          description: Profile already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/userDTO'
+        '400':
+          description: Account has no email or phone number
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Not allowed for this role
+        '409':
+          description: Phone number or email belongs to another user
+        '503':
+          description: Database is unavailable, send the same request again
+components:
+  schemas:
+    userDTO:
+      type: object
+      required:
+        - id
+        - email
+        - phoneNumber
+        - kycStatus
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        phoneNumber:
+          type: string
+        fullName:
+          type: string
+        dateOfBirth:
+          type: string
+          format: date
+        kycStatus:
+          type: string

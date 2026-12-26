@@ -7,7 +7,7 @@
 
 Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mục tiêu và điều kiện hoàn thành của từng milestone nằm ở [Roadmap](roadmap.md). Xong việc nào thì đánh dấu việc đó trong cùng Pull Request.
 
-**Việc tiếp theo:** user-service của M1.
+**Việc tiếp theo:** api-gateway của M1.
 
 ---
 
@@ -18,7 +18,7 @@ Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mụ
 - [x] Keycloak realm import sẵn: client, role `USER`, `ADMIN`, `INTERNAL_SERVICE`, user mẫu (FR-AUTH-01..03)
 - [x] Chạy wallet-service với token Keycloak thật
 - [x] Module `common`: chuyển phần xử lý lỗi và kiểm token từ wallet-service sang
-- [ ] user-service: tạo hồ sơ (onboarding) và xem hồ sơ `GET /api/v1/users/me` (FR-USR-01, FR-USR-02)
+- [x] user-service: tạo hồ sơ (onboarding) và xem hồ sơ `GET /api/v1/users/me` (FR-USR-01, FR-USR-02)
 - [ ] api-gateway: định tuyến, kiểm token, chặn `/internal/**`
 - [ ] Chạy cả hệ thống trong Docker Compose, có smoke test
 

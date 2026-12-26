@@ -1,0 +1,52 @@
+package com.dwallet.user.application.domain.service;
+
+import com.dwallet.user.application.domain.model.NewUser;
+import com.dwallet.user.application.domain.model.User;
+import com.dwallet.user.application.exception.NotOnboardedException;
+import com.dwallet.user.application.port.UserRepositoryPort;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class UserServiceTest {
+
+    private final UserRepositoryPort port = mock(UserRepositoryPort.class);
+
+    private final UserService service = new UserService(port);
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void shouldReturnProfileAndWhetherItWasCreated(boolean created) {
+        //given user
+        var newUser = new NewUser(UUID.randomUUID(), "alice@example.com", "+84900000001", "Alice");
+        var user = User.builder().id(newUser.id()).build();
+        when(port.createIfAbsent(newUser)).thenReturn(created);
+        when(port.read(newUser.id())).thenReturn(Optional.of(user));
+
+        //when user is onboarded
+        var result = service.onboard(newUser);
+
+        //then profile is returned
+        assertEquals(user, result.user());
+        assertEquals(created, result.created());
+    }
+
+    @Test
+    void shouldNotReadUserThatIsNotOnboarded() {
+        //given unknown user
+        var id = UUID.randomUUID();
+        when(port.read(id)).thenReturn(Optional.empty());
+
+        //when profile is read, then it is not found
+        assertThrows(NotOnboardedException.class, () -> service.read(id));
+    }
+
+}
