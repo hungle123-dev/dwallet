@@ -147,9 +147,9 @@ flowchart LR
 4. Với từng tx: tra bảng `ledger_transactions` theo `reference_id` để biết sổ đã ghi chưa, rồi để RecoveryJob tiếp tục, hoặc xử lý thủ công qua admin API.
 
 ### RB-03: KafkaDltNotEmpty
-1. Dùng `kafka-console-consumer.sh` xem message trong DLT và header `kafka_dlt-exception-message` (DLT của notification-service: `kafka_exception-message`).
+1. Dùng `kafka-console-consumer.sh` xem message trong DLT, offset và header `kafka_dlt-exception-message` (DLT của notification-service: `kafka_exception-message`).
 2. Phân loại: bug code (sửa và deploy) hay dữ liệu xấu (ghi nhận, bỏ qua có lý do).
-3. Replay (script làm ở M3): `scripts/replay-dlt.sh <dlt-topic> <target-topic>`. Replay an toàn vì consumer idempotent.
+3. Sửa xong thì gửi lại: `scripts/replay-dlt.sh <dlt-topic> <target-topic> [offset cần bỏ qua]...`. Script gửi mọi message vào DLT kể từ lần chạy trước, trừ các offset bỏ qua. Gửi thừa cũng an toàn vì consumer idempotent.
 
 ### RB-04: OutboxLagHigh
 1. Kiểm tra Kafka broker có sống không (`docker compose ps kafka`).

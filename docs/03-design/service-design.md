@@ -447,6 +447,6 @@ sequenceDiagram
 
 **Gửi (outbox).** Service ghi event vào bảng `outbox` trong cùng transaction với dữ liệu nghiệp vụ. Một job chạy mỗi 500 ms đọc các event chưa gửi theo thứ tự ghi, gửi lên Kafka, chờ Kafka xác nhận rồi mới đánh dấu đã gửi. Nhiều instance thì mỗi lúc chỉ một instance gửi (advisory lock), để event của cùng một aggregate không bị đảo thứ tự. Gửi lỗi thì dừng lại, lần sau gửi tiếp từ đó. Event đã gửi được xóa sau 7 ngày.
 
-**Nhận (inbox).** Service xử lý event và ghi `eventId` vào bảng `processed_events` trong cùng một transaction. Gặp lại `eventId` đã có thì bỏ qua. Xử lý lỗi vì database chưa sẵn sàng thì thử lại tới khi được, vì message không có lỗi; lỗi khác thử lại 3 lần rồi đưa vào DLT. Message sai khuôn vào thẳng DLT.
+**Nhận (inbox).** Service xử lý event và ghi `eventId` vào bảng `processed_events` trong cùng một transaction. Gặp lại `eventId` đã có thì bỏ qua. Xử lý lỗi vì database chưa sẵn sàng thì thử lại tới khi được, vì message không có lỗi; lỗi khác thử lại 3 lần rồi đưa vào DLT. Message sai khuôn vào thẳng DLT. notification-service làm khác, xem [§7](#7-notification-service).
 
 Job có thể gửi xong rồi crash trước khi đánh dấu, nên event có thể bị gửi hai lần. Bên nhận đã chống trùng nên không sao ([ADR-0005](../07-adr/0005-transactional-outbox.md)).

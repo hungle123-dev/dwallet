@@ -294,7 +294,7 @@ CREATE INDEX idx_notifications_created_at ON notifications (created_at);
 
 ## 7. Bảng cho event
 
-Service gửi event có `outbox` (hiện là user-service và transaction-service), service nhận có `processed_events` (hiện là wallet-service).
+Service gửi event có `outbox` (hiện là user-service và transaction-service), service nhận có `processed_events` (hiện là wallet-service). notification-service chống trùng bằng bảng `notifications` nên không cần.
 
 ```sql
 CREATE TABLE outbox (

@@ -7,7 +7,7 @@
 
 Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mục tiêu và điều kiện hoàn thành của từng milestone nằm ở [Roadmap](roadmap.md). Xong việc nào thì đánh dấu việc đó trong cùng Pull Request.
 
-**Việc tiếp theo:** M3, retry topic và gửi lại message từ DLT.
+**Việc tiếp theo:** M4, sổ cái cho rút tiền: giữ tiền, hoàn tiền, quyết toán.
 
 ---
 
@@ -56,7 +56,7 @@ Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mụ
 - [x] transaction-service gửi `TransactionCompleted`, `TransactionFailed`
 - [x] Thêm Mailpit vào Docker Compose
 - [x] notification-service gửi email, không gửi trùng (FR-TRF-05)
-- [ ] Retry topic và script gửi lại message từ DLT
+- [x] Retry topic và script gửi lại message từ DLT
 
 ## M4: Nạp, rút và đối soát
 
@@ -65,7 +65,9 @@ Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mụ
 - [ ] payment-simulator
 - [ ] payment-service: tạo phiên thanh toán, nhận webhook có chữ ký (FR-TOP-02)
 - [ ] Luồng nạp tiền, gồm cả hết hạn và thanh toán đến muộn (FR-TOP-01, FR-TOP-03, FR-TOP-04)
-- [ ] KYC giả lập (FR-USR-04)
+- [ ] KYC giả lập (FR-USR-04), gửi email kết quả. notification-service nhận thêm topic của user-service nên mỗi service phải có DLT riêng
+- [ ] Chưa KYC thì không chuyển được tiền; thêm hạn mức tháng ([SRS §4](../01-requirements/SRS.md#khác-với-quy-định-ví-điện-tử-việt-nam))
+- [ ] Xác thực thêm (giả lập) khi giao dịch vượt ngưỡng ([SRS §4](../01-requirements/SRS.md#khác-với-quy-định-ví-điện-tử-việt-nam))
 - [ ] Luồng rút tiền, hoàn tiền khi chi hộ thất bại (FR-WDR-01..04)
 - [ ] Job khôi phục giao dịch nạp và rút bị treo (FR-REC-03)
 - [ ] Job kiểm bất biến sổ cái (FR-REC-02)
@@ -87,3 +89,11 @@ Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mụ
 - [ ] Load test bằng k6, ghi kết quả vào README
 - [ ] Demo tắt wallet-service giữa lúc load test, chứng minh không sai tiền
 - [ ] README hoàn chỉnh, có GIF demo
+
+## M7: Gần với ví thật
+
+- [ ] Liên kết tài khoản ngân hàng (giả lập)
+- [ ] Xác minh số điện thoại bằng OTP, gắn thiết bị
+- [ ] Tra người nhận trả về mã có chữ ký, chuyển tiền dùng mã này để không phải tra số điện thoại lần nữa
+- [ ] Mã QR nhận tiền
+- [ ] Giao diện web

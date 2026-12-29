@@ -162,6 +162,17 @@ flowchart LR
 | BR-11 | Bút toán sổ cái **không bao giờ bị sửa hay xóa**. Mọi điều chỉnh đều thực hiện bằng posting đảo. |
 | BR-12 | Giao dịch chỉ được đảo trong vòng **30 ngày** kể từ khi hoàn tất. |
 
+### Khác với quy định ví điện tử Việt Nam
+
+Các con số ở BR-02..BR-05 và BR-07 là dự án tự đặt, không lấy từ quy định. So với quy định hiện hành (tra tháng 12/2026 qua các bài tóm tắt, chưa đối chiếu văn bản gốc), hệ thống còn khác những điểm sau:
+
+| Quy định | dwallet hiện nay | Sẽ làm |
+|---|---|---|
+| Chỉ được giao dịch sau khi đối chiếu giấy tờ và sinh trắc học, [từ 1/1/2025](https://thuvienphapluat.vn/chinh-sach-phap-luat-moi/vn/ho-tro-phap-luat/chinh-sach-moi/67521/tu-01-01-2025-chi-duoc-chuyen-tien-trong-vi-dien-tu-khi-da-xac-thuc-sinh-trac-hoc). Mở ví cũng cần sinh trắc học, [từ 1/1/2026](https://vietstock.vn/2025/11/tu-1-1-2026-muon-mo-vi-dien-tu-phai-xac-minh-thong-tin-sinh-trac-hoc-757-1370740.htm) | Chưa KYC vẫn có ví và chuyển được tiền, chỉ bị hạn mức thấp hơn | M4: chưa KYC thì không chuyển được tiền. Ví vẫn mở ngay khi onboarding |
+| Chuyển tiền và thanh toán tối đa [100 triệu ₫ mỗi tháng](https://thuvienphapluat.vn/phap-luat-doanh-nghiep/bai-viet/han-muc-giao-dich-qua-vi-dien-tu-trong-trung-gian-thanh-toan-toi-da-len-den-100-trieu-tu-ngay-17-7-2024-8787.html) cho một khách hàng tại một tổ chức (trừ một số loại hóa đơn) | Chỉ có hạn mức mỗi giao dịch và mỗi ngày | M4: thêm hạn mức tháng |
+| Giao dịch trên 10 triệu ₫, hoặc cộng dồn trên 20 triệu ₫ một ngày, phải [xác thực sinh trắc học](https://sbv.gov.vn/en/w/sbv624798) | Mọi giao dịch chỉ cần PIN | M4: thêm một bước xác thực giả lập khi vượt ngưỡng |
+| Ví phải [liên kết với tài khoản ngân hàng](https://thuvienphapluat.vn/chinh-sach-phap-luat-moi/vn/ho-tro-phap-luat/chinh-sach-moi/67503/quy-dinh-ve-lien-ket-vi-dien-tu-voi-tai-khoan-ngan-hang-tu-ngay-17-7-2024) của chính chủ | Không có liên kết | M7: liên kết ngân hàng giả lập |
+
 ---
 
 ## 5. Yêu cầu phi chức năng (NFR)
@@ -231,11 +242,11 @@ flowchart LR
 
 ## 7. Ngoài phạm vi (Out of scope)
 
-- Xác minh số điện thoại bằng OTP. Hệ thống tin số người dùng tự khai khi đăng ký; ai khai trước thì giữ số đó.
+- Xác minh số điện thoại bằng OTP (dự kiến ở M7). Hiện hệ thống tin số người dùng tự khai khi đăng ký; ai khai trước thì giữ số đó.
 - Tiền thật, giấy phép trung gian thanh toán, tích hợp ngân hàng thật
 - Đa tiền tệ, quy đổi ngoại tệ
-- Thanh toán QR cho merchant, hóa đơn, nạp điện thoại
-- Ứng dụng mobile native (có thể bổ sung web client đơn giản ở giai đoạn Could)
+- Thanh toán cho merchant, hóa đơn, nạp điện thoại
+- Ứng dụng mobile native (giao diện web dự kiến ở M7)
 - Hệ thống chống gian lận bằng ML (chỉ có rule-based limit)
 
 ---
