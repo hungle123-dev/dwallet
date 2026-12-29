@@ -40,6 +40,10 @@ public class TransactionEntity {
 
     private String counterpartyName;
 
+    private String senderEmail;
+
+    private String counterpartyEmail;
+
     private long amount;
 
     @Enumerated(EnumType.STRING)

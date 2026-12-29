@@ -165,6 +165,8 @@ classDiagram
         String failureCode
         String senderName
         String counterpartyName
+        String senderEmail
+        String counterpartyEmail
         Instant createdAt
         Instant completedAt
     }
@@ -367,7 +369,7 @@ sequenceDiagram
     TS->>WS: POST /internal/postings {TRANSFER, ref=txId}
     WS->>WS: lock accounts (ordered), apply, insert entries
     WS-->>TS: 201 posting đã ghi (API §4.5)
-    TS->>TS: tx → COMPLETED, outbox TransactionCompleted (M3)
+    TS->>TS: tx → COMPLETED, outbox TransactionCompleted
     TS-->>GW: 200 {transactionId, status: COMPLETED}
     GW-->>U: 200
     TS--)K: (outbox relay) TransactionCompleted

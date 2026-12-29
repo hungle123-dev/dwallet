@@ -112,6 +112,8 @@ public class UserServiceClient implements UserServicePort {
     private Party toParty(JsonNode user) {
         return new Party(UUID.fromString(user.get("id").asString()),
                 user.get("maskedName").asString(),
+                //thiếu email thì chỉ không có thông báo, tiền vẫn chuyển được
+                user.path("email").asString(null),
                 user.get("kycStatus").asString());
     }
 

@@ -28,6 +28,11 @@ public class Transaction {
 
     private final String counterpartyName;
 
+    //để gửi thông báo, trống nếu giao dịch có từ trước khi lưu email
+    private final String senderEmail;
+
+    private final String counterpartyEmail;
+
     private final long amount;
 
     private final Currency currency;

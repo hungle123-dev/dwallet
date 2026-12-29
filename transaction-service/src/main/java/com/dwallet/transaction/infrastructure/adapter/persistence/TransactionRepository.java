@@ -59,10 +59,12 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
     @Modifying
     @Query(nativeQuery = true, value = """
             INSERT INTO transactions (id, type, status, user_id, counterparty_user_id, sender_name, counterparty_name,
+                                      sender_email, counterparty_email,
                                       amount, currency, description, idempotency_key, request_hash,
                                       created_at, updated_at)
             VALUES (:#{#t.id}, :#{#t.type.name()}, :#{#t.status.name()}, :#{#t.userId}, :#{#t.counterpartyUserId},
-                    :#{#t.senderName}, :#{#t.counterpartyName}, :#{#t.amount}, :#{#t.currency.name()},
+                    :#{#t.senderName}, :#{#t.counterpartyName},
+                    :#{#t.senderEmail}, :#{#t.counterpartyEmail}, :#{#t.amount}, :#{#t.currency.name()},
                     :#{#t.description}, :#{#t.idempotencyKey}, :#{#t.requestHash},
                     :#{#t.createdAt}, :#{#t.updatedAt})
             ON CONFLICT (user_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING

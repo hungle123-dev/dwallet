@@ -39,6 +39,7 @@ class LookupIT extends AbstractIT {
                 .then()
                 .statusCode(200)
                 .body("id", equalTo(user.id().toString()))
+                .body("email", equalTo(user.email()))
                 .body("maskedName", equalTo("Alice N***"));
     }
 

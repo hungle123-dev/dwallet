@@ -12,6 +12,7 @@ public final class UserSummaryMapper {
         return new UserSummaryDTO()
                 .id(user.id())
                 .maskedName(user.maskedName())
+                .email(user.email())
                 .kycStatus(user.kycStatus().name());
     }
 

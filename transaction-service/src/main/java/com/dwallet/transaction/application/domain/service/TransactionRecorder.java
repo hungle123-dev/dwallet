@@ -5,6 +5,7 @@ import com.dwallet.transaction.application.domain.model.Transaction;
 import com.dwallet.transaction.application.domain.model.TransactionStatus;
 import com.dwallet.transaction.application.exception.LimitExceededException;
 import com.dwallet.transaction.application.port.LimitUsagePort;
+import com.dwallet.transaction.application.port.TransactionEventPort;
 import com.dwallet.transaction.application.port.TransactionRepositoryPort;
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -22,6 +23,8 @@ public class TransactionRecorder {
     private final TransactionRepositoryPort port;
 
     private final LimitUsagePort limitPort;
+
+    private final TransactionEventPort eventPort;
 
     private final LimitPolicy limits;
 
@@ -47,7 +50,10 @@ public class TransactionRecorder {
 
     @Transactional
     public Transaction complete(UUID id) {
-        return finish(id, transaction -> transaction.complete(clock.instant()));
+        return finish(id, transaction -> {
+            transaction.complete(clock.instant());
+            eventPort.completed(transaction);
+        });
     }
 
     @Transactional
@@ -55,6 +61,7 @@ public class TransactionRecorder {
         return finish(id, transaction -> {
             transaction.fail(code);
             limitPort.release(transaction.getUserId(), transaction.limitDate(), transaction.getAmount());
+            eventPort.failed(transaction);
         });
     }
 
@@ -63,7 +70,7 @@ public class TransactionRecorder {
         port.touch(id);
     }
 
-    //giao dịch đã kết thúc bởi request hay job khác thì giữ nguyên
+    //giao dịch đã kết thúc bởi request hay job khác thì giữ nguyên, nên mỗi giao dịch chỉ có một event
     private Transaction finish(UUID id, Consumer<Transaction> change) {
         var transaction = port.lock(id).orElseThrow();
         if (transaction.getStatus() == TransactionStatus.PROCESSING) {

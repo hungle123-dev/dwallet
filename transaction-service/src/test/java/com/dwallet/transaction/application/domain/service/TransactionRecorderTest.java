@@ -4,6 +4,7 @@ import com.dwallet.transaction.application.domain.model.LimitPolicy;
 import com.dwallet.transaction.application.domain.model.Transaction;
 import com.dwallet.transaction.application.domain.model.TransactionStatus;
 import com.dwallet.transaction.application.port.LimitUsagePort;
+import com.dwallet.transaction.application.port.TransactionEventPort;
 import com.dwallet.transaction.application.port.TransactionRepositoryPort;
 import org.junit.jupiter.api.Test;
 
@@ -24,10 +25,12 @@ class TransactionRecorderTest {
 
     private final LimitUsagePort limitUsage = mock(LimitUsagePort.class);
 
+    private final TransactionEventPort events = mock(TransactionEventPort.class);
+
     //the day after the transfer was made
     private final Clock clock = Clock.fixed(Instant.parse("2026-03-02T03:00:00Z"), ZoneOffset.UTC);
 
-    private final TransactionRecorder recorder = new TransactionRecorder(repository, limitUsage,
+    private final TransactionRecorder recorder = new TransactionRecorder(repository, limitUsage, events,
             new LimitPolicy(new LimitPolicy.Limit(1, 1), new LimitPolicy.Limit(1, 1)), clock);
 
     @Test
@@ -49,6 +52,7 @@ class TransactionRecorderTest {
         //then
         verify(limitUsage).release(transaction.getUserId(), LocalDate.of(2026, 3, 1), 10_000);
         verify(repository).update(transaction);
+        verify(events).failed(transaction);
     }
 
 }

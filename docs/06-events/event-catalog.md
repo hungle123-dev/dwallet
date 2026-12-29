@@ -57,7 +57,7 @@ public record EventEnvelope<T>(
 
 ## 3. Danh sách topic
 
-> Hiện mới có `user.events.v1` (chỉ `UserRegistered`) và `.dlt` của nó. Các topic và event còn lại là thiết kế cho milestone sau.
+> Hiện mới có `user.events.v1` (chỉ `UserRegistered`) và `.dlt` của nó, `transaction.events.v1` (`TransactionCompleted`, `TransactionFailed`). Các topic và event còn lại là thiết kế cho milestone sau.
 
 | Topic | Producer | Consumers | Key | Partitions | Retention |
 |---|---|---|---|---|---|
@@ -114,11 +114,11 @@ Phản hồi của command: `WalletPostingCompleted` hoặc `WalletPostingReject
 
 | eventType | Payload |
 |---|---|
-| `TransactionCompleted` | `{ transactionId, type, userId, userEmail, counterpartyUserId, counterpartyEmail, amount, fee, currency, completedAt }` |
-| `TransactionFailed` | `{ transactionId, type, userId, userEmail, amount, currency, failureCode }` |
+| `TransactionCompleted` | `{ transactionId, type, userId, senderName, userEmail, counterpartyUserId, counterpartyName, counterpartyEmail, amount, currency, completedAt }` |
+| `TransactionFailed` | `{ transactionId, type, userId, userEmail, counterpartyName, amount, currency, failureCode }` |
 | `TransactionReversed` | `{ transactionId, reversedBy, reason, reversedAt }` |
 
-> Payload mang sẵn `email` để notification-service không phải gọi ngược sang user-service. Đây là kiểu **Event-Carried State Transfer**.
+> Payload mang sẵn `email` để notification-service không phải gọi ngược sang user-service. Đây là kiểu **Event-Carried State Transfer**. Tên trong payload là tên đã che. Email trống nếu giao dịch được tạo trước khi hệ thống lưu email. Trường `fee` thêm ở M4 cùng luồng rút tiền.
 
 ### 4.5 `payment.commands.v1` / `payment.events.v1`
 

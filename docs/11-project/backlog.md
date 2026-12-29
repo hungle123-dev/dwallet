@@ -53,7 +53,7 @@ Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mụ
 
 ## M3: Thông báo
 
-- [ ] transaction-service gửi `TransactionCompleted`, `TransactionFailed`
+- [x] transaction-service gửi `TransactionCompleted`, `TransactionFailed`
 - [ ] Thêm Mailpit vào Docker Compose
 - [ ] notification-service gửi email, không gửi trùng (FR-TRF-05)
 - [ ] Retry topic và script gửi lại message từ DLT

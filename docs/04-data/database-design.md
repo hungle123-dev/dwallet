@@ -139,7 +139,9 @@ CREATE TABLE transactions (
     failure_code          VARCHAR(50),
     created_at            TIMESTAMPTZ  NOT NULL,
     updated_at            TIMESTAMPTZ  NOT NULL,
-    completed_at          TIMESTAMPTZ
+    completed_at          TIMESTAMPTZ,
+    sender_email          VARCHAR(254),               -- để gửi thông báo, trống ở giao dịch cũ
+    counterparty_email    VARCHAR(254)
 );
 -- Nạp và rút (M4) thêm loại, trạng thái, phí và các cột của cổng thanh toán.
 CREATE UNIQUE INDEX uq_transactions_idempotency ON transactions (user_id, idempotency_key)
@@ -293,7 +295,7 @@ CREATE TABLE notifications (
 
 ## 7. Bảng cho event
 
-Service gửi event có `outbox` (hiện là user-service), service nhận có `processed_events` (hiện là wallet-service).
+Service gửi event có `outbox` (hiện là user-service và transaction-service), service nhận có `processed_events` (hiện là wallet-service).
 
 ```sql
 CREATE TABLE outbox (

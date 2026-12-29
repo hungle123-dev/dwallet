@@ -120,6 +120,8 @@ public class TransferService implements TransferWebPort {
                 .counterpartyUserId(recipient.id())
                 .senderName(sender.maskedName())
                 .counterpartyName(recipient.maskedName())
+                .senderEmail(sender.email())
+                .counterpartyEmail(recipient.email())
                 .amount(command.getAmount())
                 .currency(command.getCurrency())
                 .description(command.getDescription())

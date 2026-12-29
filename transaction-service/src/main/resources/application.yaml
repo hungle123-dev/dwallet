@@ -15,6 +15,23 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
+    admin:
+      # Lúc khởi động, Kafka không trả lời thì không chờ lâu: chuyển tiền không cần Kafka.
+      operation-timeout: 5s
+    producer:
+      acks: all
+      properties:
+        # Kafka chết thì báo lỗi sớm, event vẫn nằm trong outbox và được gửi lại.
+        "[max.block.ms]": 2000
+        "[request.timeout.ms]": 3000
+        "[delivery.timeout.ms]": 5000
+  task:
+    scheduling:
+      pool:
+        # Mặc định chỉ có 1 thread: gửi event đang chờ Kafka thì job khôi phục giao dịch phải đứng theo.
+        size: 3
   security:
     oauth2:
       client:
