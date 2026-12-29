@@ -14,6 +14,7 @@ import com.dwallet.transaction.application.exception.RecipientNotFoundException;
 import com.dwallet.transaction.application.exception.SelfTransferException;
 import com.dwallet.transaction.application.exception.ServiceUnavailableException;
 import com.dwallet.transaction.application.port.LimitUsagePort;
+import com.dwallet.transaction.application.port.TransactionEventPort;
 import com.dwallet.transaction.application.port.TransactionRepositoryPort;
 import com.dwallet.transaction.application.port.UserServicePort;
 import com.dwallet.transaction.application.port.WalletServicePort;
@@ -56,11 +57,13 @@ class TransferServiceTest {
 
     private final LimitUsagePort limitUsage = mock(LimitUsagePort.class);
 
+    private final TransactionEventPort events = mock(TransactionEventPort.class);
+
     private final LimitPolicy limits = new LimitPolicy(
             new LimitPolicy.Limit(2_000_000, 5_000_000), new LimitPolicy.Limit(50_000_000, 100_000_000));
 
     private final TransferService service = new TransferService(repository, users, wallets,
-            new TransactionRecorder(repository, limitUsage, limits, clock), clock);
+            new TransactionRecorder(repository, limitUsage, events, limits, clock), clock);
 
     private final UUID sender = UUID.randomUUID();
 
@@ -72,8 +75,8 @@ class TransferServiceTest {
     @BeforeEach
     void setUp() {
         when(users.findByPhoneNumber("+84900000002"))
-                .thenReturn(Optional.of(new Party(recipient, "Bob T***", "NONE")));
-        when(users.verifyPin(sender, "281947")).thenReturn(new Party(sender, "Alice N***", "NONE"));
+                .thenReturn(Optional.of(new Party(recipient, "Bob T***", "bob@example.com", "NONE")));
+        when(users.verifyPin(sender, "281947")).thenReturn(new Party(sender, "Alice N***", "alice@example.com", "NONE"));
         when(repository.create(any())).thenAnswer(invocation -> {
             Transaction transaction = invocation.getArgument(0);
             stored = transaction.toBuilder().id(UUID.randomUUID()).build();
@@ -174,7 +177,7 @@ class TransferServiceTest {
     @Test
     void shouldRejectTransferToYourself() {
         when(users.findByPhoneNumber("+84900000002"))
-                .thenReturn(Optional.of(new Party(sender, "Alice N***", "NONE")));
+                .thenReturn(Optional.of(new Party(sender, "Alice N***", "alice@example.com", "NONE")));
 
         assertThrows(SelfTransferException.class, () -> service.transfer(command().build()));
         verify(users, never()).verifyPin(any(), any());
@@ -183,7 +186,7 @@ class TransferServiceTest {
     @Test
     void shouldSaveHashThatDoesNotDependOnPin() {
         when(wallets.post(any())).thenReturn(PostingOutcome.posted());
-        when(users.verifyPin(sender, "640285")).thenReturn(new Party(sender, "Alice N***", "NONE"));
+        when(users.verifyPin(sender, "640285")).thenReturn(new Party(sender, "Alice N***", "alice@example.com", "NONE"));
         var captor = ArgumentCaptor.forClass(Transaction.class);
 
         service.transfer(command().build());
@@ -208,7 +211,7 @@ class TransferServiceTest {
     @Test
     void shouldAllowMoreForVerifiedSender() {
         when(wallets.post(any())).thenReturn(PostingOutcome.posted());
-        when(users.verifyPin(sender, "281947")).thenReturn(new Party(sender, "Alice N***", "VERIFIED"));
+        when(users.verifyPin(sender, "281947")).thenReturn(new Party(sender, "Alice N***", "alice@example.com", "VERIFIED"));
 
         service.transfer(command().amount(50_000_000).build());
 

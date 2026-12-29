@@ -50,9 +50,9 @@
 
 `PATCH /api/v1/users/me` nhận `fullName` (không trống, tối đa 100 ký tự) và `dateOfBirth` (`YYYY-MM-DD`, trong quá khứ, từ năm 1900). Trường không gửi được giữ nguyên. Gửi trường khác, kể cả `email` hay `phoneNumber`, trả `400`.
 
-`PUT /api/v1/users/me/pin` nhận `pin` (6 chữ số) và `currentPin`, bắt buộc nếu đã có PIN; trả `204`. `POST /internal/users/{id}/pin/verify` nhận `pin`, trả `{ id, maskedName, kycStatus }`. Mỗi lần sai đều bị đếm, nên không tự gửi lại.
+`PUT /api/v1/users/me/pin` nhận `pin` (6 chữ số) và `currentPin`, bắt buộc nếu đã có PIN; trả `204`. `POST /internal/users/{id}/pin/verify` nhận `pin`, trả `{ id, maskedName, email, kycStatus }`. Mỗi lần sai đều bị đếm, nên không tự gửi lại.
 
-`GET /api/v1/users/lookup?phone=` (dấu `+` viết là `%2B`) trả `{ maskedName }`, không có ai thì `404`. `GET /internal/users?phone=` trả `{ id, maskedName, kycStatus }`. Tên đã che giữ từ đầu và từ cuối, che các từ giữa: `Nguyễn V*** A`; tên chỉ có hai từ thì che từ sau.
+`GET /api/v1/users/lookup?phone=` (dấu `+` viết là `%2B`) trả `{ maskedName }`, không có ai thì `404`. `GET /internal/users?phone=` trả `{ id, maskedName, email, kycStatus }`. Tên đã che giữ từ đầu và từ cuối, che các từ giữa: `Nguyễn V*** A`; tên chỉ có hai từ thì che từ sau.
 
 ### 2.3 Transactions (`transaction-service`)
 

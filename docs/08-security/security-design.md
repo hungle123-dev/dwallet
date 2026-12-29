@@ -82,6 +82,7 @@ Service kiểm cả `aud` của token, để token cấp cho ứng dụng khác 
 | PIN | BCrypt cost 10: PIN chỉ có 1 triệu khả năng nên cost cao hơn không cứu được, thứ bảo vệ là khóa. Sai 5 lần khóa 30 phút. So sánh constant-time (do BCrypt đảm bảo) |
 | Số CCCD | AES-256-GCM (key từ env / Vault) + HMAC-SHA256 để tra trùng |
 | Số tài khoản ngân hàng | Database chỉ lưu dạng đã che (`******6789`). Số đầy đủ chỉ đi trong lệnh `RequestPayout`, mã hóa AES-256-GCM (kể cả trong outbox và Kafka); payment-service giải mã lúc gọi cổng thanh toán |
+| Email | Ngoài `user_db` còn có bản sao trong `transactions` (giữ vĩnh viễn), `outbox` (7 ngày) và Kafka (7 ngày, DLT 30 ngày) để gửi thông báo. Không có trong API công khai và log. Yêu cầu xóa dữ liệu phải xử lý cả các nơi này |
 | Truyền tải | TLS ở edge. Mạng nội bộ chạy plain trong local, mTLS là hướng mở rộng (service mesh) |
 | Log | **Masking filter** (Logback): `pin`, `password`, `token`, `authorization`, `idNumber`, `accountNumber` → `***` |
 

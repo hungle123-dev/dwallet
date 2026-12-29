@@ -240,12 +240,15 @@ components:
       required:
         - id
         - maskedName
+        - email
         - kycStatus
       properties:
         id:
           type: string
           format: uuid
         maskedName:
+          type: string
+        email:
           type: string
         kycStatus:
           type: string
