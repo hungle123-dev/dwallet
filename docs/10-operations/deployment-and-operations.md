@@ -24,7 +24,7 @@
 | kafka | `apache/kafka` (KRaft) | 9092 | Từ M2. 1 broker cho local |
 | redis | `redis:7-alpine` | 6379 | Từ M5 |
 | keycloak | `quay.io/keycloak/keycloak` | 8180 | `--import-realm` |
-| mailpit | `axllent/mailpit` | 8025 (UI), 1025 (SMTP) | Từ M3 |
+| mailpit | `axllent/mailpit` | 8025 (UI), 1025 (SMTP) | Hộp thư giả, xem email ở `http://localhost:8025` |
 | otel-collector | `otel/opentelemetry-collector-contrib` | 4317/4318 | Từ M5 |
 | prometheus | `prom/prometheus` | 9090 | Từ M5 |
 | tempo | `grafana/tempo` | 3200 | Từ M5 |
@@ -41,7 +41,7 @@
 |---|---|
 | `common.yaml` trong module `common` | Cấu hình giống nhau ở mọi service: kiểm token, đọc JSON |
 | `application.yaml` của từng service | Cấu hình riêng của service đó |
-| Biến môi trường | Giá trị khác nhau theo môi trường, ví dụ: `WALLET_DB_URL`, `WALLET_DB_USER`, `WALLET_DB_PASSWORD`, `KEYCLOAK_ISSUER_URI`, `KEYCLOAK_JWKS_URI`, `KAFKA_BOOTSTRAP_SERVERS`, `USER_SERVICE_URL`, `WALLET_SERVICE_URL`, `TRANSACTION_SERVICE_URL`, `TRANSACTION_DB_URL`, `KEYCLOAK_TOKEN_URI`, `TRANSACTION_SERVICE_CLIENT_SECRET`, `USER_DB_URL`, `USER_DB_USER`, `USER_DB_PASSWORD`, `TRANSACTION_DB_USER`, `TRANSACTION_DB_PASSWORD`, `SERVER_PORT`; từ M4 thêm `WEBHOOK_SECRET`, `KYC_ENCRYPTION_KEY`, `BANK_ACCOUNT_ENCRYPTION_KEY`. Thiếu biến bắt buộc thì service dừng ngay lúc khởi động |
+| Biến môi trường | Giá trị khác nhau theo môi trường, ví dụ: `WALLET_DB_URL`, `WALLET_DB_USER`, `WALLET_DB_PASSWORD`, `KEYCLOAK_ISSUER_URI`, `KEYCLOAK_JWKS_URI`, `KAFKA_BOOTSTRAP_SERVERS`, `USER_SERVICE_URL`, `WALLET_SERVICE_URL`, `TRANSACTION_SERVICE_URL`, `TRANSACTION_DB_URL`, `KEYCLOAK_TOKEN_URI`, `TRANSACTION_SERVICE_CLIENT_SECRET`, `USER_DB_URL`, `USER_DB_USER`, `USER_DB_PASSWORD`, `TRANSACTION_DB_USER`, `TRANSACTION_DB_PASSWORD`, `NOTIFICATION_DB_URL`, `NOTIFICATION_DB_USER`, `NOTIFICATION_DB_PASSWORD`, `SMTP_HOST`, `SMTP_PORT`, `SERVER_PORT`; từ M4 thêm `WEBHOOK_SECRET`, `KYC_ENCRYPTION_KEY`, `BANK_ACCOUNT_ENCRYPTION_KEY`. Thiếu biến bắt buộc thì service dừng ngay lúc khởi động |
 | `.env` (gitignored) | Secret cho Docker Compose. Mẫu ở `.env.example` |
 
 Hạn mức khai trong `application.yaml` của transaction-service:

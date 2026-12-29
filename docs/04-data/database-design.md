@@ -278,17 +278,16 @@ CREATE TABLE reconciliation_items (
 
 ```sql
 CREATE TABLE notifications (
-    id          UUID PRIMARY KEY,
     event_id    UUID         NOT NULL,
     recipient   VARCHAR(254) NOT NULL,
-    channel     VARCHAR(10)  NOT NULL DEFAULT 'EMAIL',
     template    VARCHAR(50)  NOT NULL,
     status      VARCHAR(10)  NOT NULL CHECK (status IN ('PENDING','SENT','FAILED')),
-    attempts    INT          NOT NULL DEFAULT 0,
-    sent_at     TIMESTAMPTZ,
+    attempts    INTEGER      NOT NULL,
     created_at  TIMESTAMPTZ  NOT NULL DEFAULT now(),
-    CONSTRAINT uq_notifications_dedupe UNIQUE (event_id, recipient, template)
+    sent_at     TIMESTAMPTZ,
+    PRIMARY KEY (event_id, recipient, template)   -- mỗi email chỉ gửi một lần
 );
+CREATE INDEX idx_notifications_created_at ON notifications (created_at);
 ```
 
 ---
