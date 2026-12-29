@@ -1,6 +1,5 @@
 package com.dwallet.notification.config;
 
-import com.dwallet.common.event.inbox.InboxConfig;
 import com.dwallet.notification.infrastructure.adapter.messaging.TransactionEventConsumer;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.common.config.TopicConfig;
@@ -21,7 +20,7 @@ public class KafkaTopicConfig {
 
     @Bean
     public NewTopic transactionEventsDeadLetter() {
-        return TopicBuilder.name(TransactionEventConsumer.TOPIC + InboxConfig.DEAD_LETTER_SUFFIX)
+        return TopicBuilder.name(TransactionEventConsumer.TOPIC + TransactionEventConsumer.DEAD_LETTER_SUFFIX)
                 .partitions(1)
                 .replicas(1)
                 .config(TopicConfig.RETENTION_MS_CONFIG, String.valueOf(Duration.ofDays(30).toMillis()))

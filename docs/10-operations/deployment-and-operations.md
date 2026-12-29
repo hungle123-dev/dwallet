@@ -147,7 +147,7 @@ flowchart LR
 4. Với từng tx: tra bảng `ledger_transactions` theo `reference_id` để biết sổ đã ghi chưa, rồi để RecoveryJob tiếp tục, hoặc xử lý thủ công qua admin API.
 
 ### RB-03: KafkaDltNotEmpty
-1. Dùng `kafka-console-consumer.sh` xem message trong DLT và header `kafka_dlt-exception-message`.
+1. Dùng `kafka-console-consumer.sh` xem message trong DLT và header `kafka_dlt-exception-message` (DLT của notification-service: `kafka_exception-message`).
 2. Phân loại: bug code (sửa và deploy) hay dữ liệu xấu (ghi nhận, bỏ qua có lý do).
 3. Replay (script làm ở M3): `scripts/replay-dlt.sh <dlt-topic> <target-topic>`. Replay an toàn vì consumer idempotent.
 

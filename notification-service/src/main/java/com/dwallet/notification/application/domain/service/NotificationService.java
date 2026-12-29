@@ -47,6 +47,11 @@ public class NotificationService implements NotifyTransfer, ForgetNotifications 
     }
 
     @Override
+    public void giveUp(UUID eventId) {
+        repositoryPort.markFailed(eventId);
+    }
+
+    @Override
     public void forgetOld() {
         repositoryPort.deleteCreatedBefore(clock.instant().minus(LIFETIME));
     }

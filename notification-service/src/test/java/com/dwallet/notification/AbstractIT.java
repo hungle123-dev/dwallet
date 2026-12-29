@@ -44,6 +44,8 @@ public abstract class AbstractIT {
         registry.add("KAFKA_BOOTSTRAP_SERVERS", KAFKA::getBootstrapServers);
         registry.add("SMTP_HOST", MAILPIT::getHost);
         registry.add("SMTP_PORT", () -> MAILPIT.getMappedPort(1025));
+        registry.add("dwallet.retry.first-delay", () -> 1_000);
+        registry.add("dwallet.retry.max-delay", () -> 2_000);
         registry.add("KEYCLOAK_ISSUER_URI", () -> "http://localhost/realms/test");
         registry.add("KEYCLOAK_JWKS_URI", () -> "http://localhost/realms/test/certs");
     }

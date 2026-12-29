@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.UUID;
 
 //vài câu lệnh trên một bảng, không cần entity
 @Component
@@ -22,7 +23,7 @@ public class NotificationRepositoryAdapter implements NotificationRepositoryPort
                         INSERT INTO notifications AS n (event_id, recipient, template, status, attempts)
                         VALUES (:eventId, :recipient, :template, 'PENDING', 1)
                         ON CONFLICT (event_id, recipient, template) DO UPDATE
-                        SET attempts = n.attempts + 1
+                        SET status = 'PENDING', attempts = n.attempts + 1
                         WHERE n.status <> 'SENT'
                         """)
                 .param("eventId", notification.eventId())
@@ -41,6 +42,13 @@ public class NotificationRepositoryAdapter implements NotificationRepositoryPort
                 .param("eventId", notification.eventId())
                 .param("recipient", notification.recipient())
                 .param("template", notification.template().name())
+                .update();
+    }
+
+    @Override
+    public void markFailed(UUID eventId) {
+        jdbcClient.sql("UPDATE notifications SET status = 'FAILED' WHERE event_id = :eventId AND status = 'PENDING'")
+                .param("eventId", eventId)
                 .update();
     }
 

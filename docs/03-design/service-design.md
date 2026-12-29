@@ -339,7 +339,7 @@ payment-service cần bốn thao tác từ cổng thanh toán: tạo phiên than
 - Consume `TransactionCompleted` (email cho cả hai bên), `TransactionFailed` (chỉ người gửi). `KycStatusChanged` làm ở M4.
 - Template bằng Thymeleaf: `transfer-sent.html`, `transfer-received.html`, `transfer-failed.html`.
 - Chống gửi trùng: khóa chính `notifications(event_id, recipient, template)`. Dòng đã `SENT` thì bỏ qua; người gửi lỗi được gửi lại, người đã nhận thì không. Dòng bị khóa trong lúc gửi, nên hai instance không gửi cùng một email. Chỉ gửi trùng khi máy chủ email đã nhận mà service không kịp biết (chờ quá 20 giây) hoặc không kịp ghi `SENT` (service hay database chết); SMTP không cho tránh.
-- Lỗi SMTP thì retry topic (1m, 5m, 30m), cuối cùng đưa vào DLT.
+- Lỗi thì gửi lại qua retry topic sau 1, 5 và 25 phút, cuối cùng vào DLT và ghi `FAILED`. Database chết đúng lúc đó thì không ghi được `FAILED`, nên muốn biết còn sót gì thì xem DLT. Gửi lại message từ DLT thì chỉ những email chưa gửi được mới được gửi.
 - Thông tin email người nhận: lấy từ payload event (đã có `email`) để tránh gọi đồng bộ sang user-service.
 
 ---
