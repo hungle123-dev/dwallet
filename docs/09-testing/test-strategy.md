@@ -82,6 +82,7 @@ flowchart TB
 | TC-MSG-03 | Consumer nhận message trùng | Xử lý 1 lần (inbox) |
 | TC-MSG-04 | Consumer ném exception liên tục | Message vào DLT sau 3 lần retry |
 | TC-MSG-05 | Event giao dịch tới hai lần, hoặc gửi được một người rồi lỗi | Mỗi người nhận đúng 1 email |
+| TC-MSG-06 | Máy chủ email lỗi liên tục, sau đó gửi lại event từ DLT | Event vào DLT sau 3 lần retry, event khác không bị chặn. Gửi lại thì chỉ người chưa nhận được email |
 
 ### 3.5 Security
 | ID | Kịch bản | Kỳ vọng |

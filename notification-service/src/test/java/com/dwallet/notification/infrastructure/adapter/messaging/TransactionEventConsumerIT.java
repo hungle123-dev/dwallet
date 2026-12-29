@@ -6,6 +6,7 @@ import com.dwallet.notification.application.usecase.NotifyTransfer;
 import jakarta.mail.Message;
 import jakarta.mail.internet.MimeMessage;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.serialization.StringDeserializer;
@@ -17,13 +18,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.retrytopic.RetryTopicHeaders;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
@@ -99,15 +104,7 @@ class TransactionEventConsumerIT extends AbstractIT {
     void shouldOnlyRetryRecipientThatDidNotGetTheEmail(CapturedOutput output) {
         //given mail server that rejects the sender twice
         var eventId = UUID.randomUUID();
-        var failures = new AtomicInteger();
-        doAnswer(invocation -> {
-            MimeMessage message = invocation.getArgument(0);
-            var to = message.getRecipients(Message.RecipientType.TO)[0].toString();
-            if (to.equals(alice) && failures.incrementAndGet() <= 2) {
-                throw new MailSendException("Invalid address " + alice);
-            }
-            return invocation.callRealMethod();
-        }).when(mailSender).send(any(MimeMessage.class));
+        rejectAlice(2);
 
         send(completed(eventId));
 
@@ -116,12 +113,53 @@ class TransactionEventConsumerIT extends AbstractIT {
         emailTo(alice, emails);
         emailTo(bob, emails);
         await().atMost(TIMEOUT).ignoreExceptions().untilAsserted(() -> {
-            assertEquals(3, attempts(eventId, alice));
-            assertEquals(1, attempts(eventId, bob));
+            assertEquals(3, attempts(eventId, alice, "SENT"));
+            assertEquals(1, attempts(eventId, bob, "SENT"));
         });
         assertTrue(output.getAll().contains("Could not send TRANSFER_SENT of event " + eventId));
         assertFalse(output.getAll().contains(alice));
         assertFalse(output.getAll().contains(bob));
+    }
+
+    @Test
+    void shouldGiveUpAfterThreeRetriesAndSendWhenReplayed(CapturedOutput output) {
+        //given mail server that rejects the sender in all four attempts
+        var eventId = UUID.randomUUID();
+        rejectAlice(4);
+        send(completed(eventId));
+
+        //then the event is set aside after all attempts, without the address in its headers
+        var deadLetter = awaitDeadLetter();
+        assertEquals(5, nextAttempt(deadLetter));
+        deadLetter.headers().forEach(header ->
+                assertFalse(new String(header.value(), StandardCharsets.UTF_8).contains(alice)));
+        await().atMost(TIMEOUT).ignoreExceptions().untilAsserted(
+                () -> assertEquals(4, attempts(eventId, alice, "FAILED")));
+        assertEquals(bob, awaitEmails(1).getFirst().to());
+        assertTrue(output.getAll().contains("Gave up on message"));
+        assertFalse(output.getAll().contains(alice));
+        assertFalse(output.getAll().contains(bob));
+
+        //when it is replayed after the mail server recovers
+        send(completed(eventId));
+
+        //then only the sender gets another email
+        emailTo(alice, awaitEmails(2));
+        await().atMost(TIMEOUT).ignoreExceptions().untilAsserted(
+                () -> assertEquals(5, attempts(eventId, alice, "SENT")));
+    }
+
+    @Test
+    void shouldNotHoldBackLaterEventsWhileRetrying() {
+        rejectAlice(1);
+        send(completed(UUID.randomUUID()));
+
+        sendMarkerAndWait();
+
+        //the later event was sent while the first one was still waiting for its retry
+        awaitEmails(2);
+        var order = emailsContaining("150.000").stream().map(Email::to).toList();
+        assertEquals(alice, order.getFirst());
     }
 
     @Test
@@ -182,7 +220,8 @@ class TransactionEventConsumerIT extends AbstractIT {
     void shouldMoveEventThatCanNeverBeReadToDeadLetterTopic(String part, String replacement) {
         send(completed(UUID.randomUUID()).replace(part, replacement));
 
-        awaitDeadLetter();
+        //moved right after the first attempt
+        assertEquals(2, nextAttempt(awaitDeadLetter()));
         //the next event is not blocked
         sendMarkerAndWait();
     }
@@ -226,22 +265,41 @@ class TransactionEventConsumerIT extends AbstractIT {
         return found.getFirst();
     }
 
-    private int attempts(UUID eventId, String recipient) {
-        return jdbcTemplate.queryForObject(
-                "SELECT attempts FROM notifications WHERE event_id = ? AND recipient = ? AND status = 'SENT'",
-                Integer.class, eventId, recipient);
+    //máy chủ email từ chối alice trong số lần này
+    private void rejectAlice(int times) {
+        var failures = new AtomicInteger();
+        doAnswer(invocation -> {
+            MimeMessage message = invocation.getArgument(0);
+            var to = message.getRecipients(Message.RecipientType.TO)[0].toString();
+            if (to.equals(alice) && failures.incrementAndGet() <= times) {
+                throw new MailSendException("Invalid address " + alice);
+            }
+            return invocation.callRealMethod();
+        }).when(mailSender).send(any(MimeMessage.class));
     }
 
-    private void awaitDeadLetter() {
+    private int attempts(UUID eventId, String recipient, String status) {
+        return jdbcTemplate.queryForObject(
+                "SELECT attempts FROM notifications WHERE event_id = ? AND recipient = ? AND status = ?",
+                Integer.class, eventId, recipient, status);
+    }
+
+    private ConsumerRecord<String, String> awaitDeadLetter() {
         var config = Map.<String, Object>of(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers());
         try (var consumer = new KafkaConsumer<>(config, new StringDeserializer(), new StringDeserializer())) {
             var partitions = List.of(new TopicPartition(TransactionEventConsumer.TOPIC + ".dlt", 0));
             consumer.assign(partitions);
             consumer.seekToBeginning(partitions);
-            await().pollInSameThread().atMost(TIMEOUT).until(() -> consumer.poll(Duration.ofMillis(500))
+            return await().pollInSameThread().atMost(TIMEOUT).until(() -> consumer.poll(Duration.ofMillis(500))
                     .records(partitions.getFirst()).stream()
-                    .anyMatch(record -> record.key().equals(transactionId.toString())));
+                    .filter(message -> message.key().equals(transactionId.toString()))
+                    .findFirst(), Optional::isPresent).orElseThrow();
         }
+    }
+
+    //Spring ghi số thứ tự của lần thử kế tiếp vào header
+    private int nextAttempt(ConsumerRecord<String, String> message) {
+        return ByteBuffer.wrap(message.headers().lastHeader(RetryTopicHeaders.DEFAULT_HEADER_ATTEMPTS).value()).getInt();
     }
 
 }

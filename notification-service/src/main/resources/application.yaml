@@ -31,6 +31,10 @@ server:
 dwallet:
   mail:
     from: no-reply@dwallet.local
+  retry:
+    # Mili giây. Lần sau chờ lâu gấp 5 lần trước: 1, 5 rồi 25 phút.
+    first-delay: 60000
+    max-delay: 1500000
 management:
   endpoint:
     health:

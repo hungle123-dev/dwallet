@@ -21,7 +21,7 @@
 | Delivery | **At-least-once**. Consumer **bắt buộc idempotent** theo `eventId` |
 | Producer config | `acks=all`, `enable.idempotence=true`, `max.in.flight.requests.per.connection=5` |
 | Consumer config | `enable.auto.commit=false`, commit sau khi xử lý xong |
-| Retry / DLT | Database chưa sẵn sàng thì thử lại tới khi được. Lỗi khác thử lại 3 lần, cách nhau 1 giây, rồi vào `<topic>.dlt`; message sai khuôn vào thẳng DLT. Retry topic (không chặn partition) làm ở M3 |
+| Retry / DLT | Database chưa sẵn sàng thì thử lại tới khi được. Lỗi khác thử lại 3 lần, cách nhau 1 giây, rồi vào `<topic>.dlt`; message sai khuôn vào thẳng DLT. notification-service dùng retry topic để không chặn các event sau: thử lại sau 1, 5 và 25 phút qua `<topic>.retry-0..2`, rồi vào DLT, kể cả khi lỗi là do database |
 | Headers | `traceparent` khi có tracing (M5). Loại và phiên bản event đọc từ envelope |
 
 ---
@@ -57,7 +57,7 @@ public record EventEnvelope<T>(
 
 ## 3. Danh sách topic
 
-> Hiện mới có `user.events.v1` (chỉ `UserRegistered`) và `.dlt` của nó, `transaction.events.v1` (`TransactionCompleted`, `TransactionFailed`). Các topic và event còn lại là thiết kế cho milestone sau.
+> Hiện mới có `user.events.v1` (chỉ `UserRegistered`) và `.dlt` của nó, `transaction.events.v1` (`TransactionCompleted`, `TransactionFailed`) cùng các topic `.retry-*` và `.dlt` của nó. Các topic và event còn lại là thiết kế cho milestone sau.
 
 | Topic | Producer | Consumers | Key | Partitions | Retention |
 |---|---|---|---|---|---|
@@ -67,7 +67,8 @@ public record EventEnvelope<T>(
 | `transaction.events.v1` | transaction-service | notification-service | `transactionId` | 6 | 7 ngày |
 | `payment.commands.v1` | transaction-service | payment-service | `transactionId` | 3 | 7 ngày |
 | `payment.events.v1` | payment-service | transaction-service | `transactionId` | 3 | 7 ngày |
-| `*.dlt` | Spring Kafka | (người vận hành) | giữ nguyên | 1 | 30 ngày |
+| `transaction.events.v1.retry-0`, `-1`, `-2` | notification-service | notification-service | giữ nguyên | 1 | 7 ngày |
+| `*.dlt` | Spring Kafka | người vận hành; notification-service đọc DLT của mình để ghi `FAILED` | giữ nguyên | 1 | 30 ngày |
 
 ---
 
