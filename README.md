@@ -4,7 +4,7 @@ Ví điện tử VND xây bằng microservices: mở ví, nạp tiền, chuyển
 
 > Dự án học tập. Không xử lý tiền thật; cổng thanh toán và KYC đều là giả lập.
 
-**Trạng thái:** đã chuyển được tiền giữa hai người dùng: onboarding, mở ví tự động, PIN, chuyển tiền, sao kê và lịch sử giao dịch. Chưa có email thông báo, nạp, rút và KYC ([backlog](docs/11-project/backlog.md)).
+**Trạng thái:** đã chuyển được tiền giữa hai người dùng: onboarding, mở ví tự động, PIN, chuyển tiền, email thông báo, sao kê và lịch sử giao dịch. Chưa có nạp, rút và KYC ([backlog](docs/11-project/backlog.md)).
 
 ## Kiến trúc
 
@@ -53,6 +53,8 @@ docker compose --profile apps up -d --build --wait
 scripts/smoke-test.sh                                # kiểm mọi thứ đã chạy đúng
 ```
 
+Xem email mà hệ thống gửi ở `http://localhost:8025`. Mailpit chỉ giữ lại để xem, không gửi đi đâu.
+
 Smoke test chuyển 150.000 đ từ `alice` sang `bob` và đặt PIN của `alice` là `281947`. Muốn thêm tiền vào ví: `scripts/topup.sh alice 500000`.
 
 Gọi thử bằng token của user mẫu (`alice`, `bob`), đổi `8080` nếu đã sửa `GATEWAY_PORT`:
@@ -65,7 +67,7 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/v1/users/me
 
 Trên Windows, chạy các lệnh này trong Git Bash. Dừng bằng `docker compose --profile apps down`, thêm `-v` để xóa cả dữ liệu.
 
-Muốn chạy một service trong IDE thì chỉ cần `docker compose up -d --wait` để có PostgreSQL, Keycloak và Kafka. Các biến môi trường của service nằm ở [Deployment & Operations §3](docs/10-operations/deployment-and-operations.md#3-cấu-hình).
+Muốn chạy một service trong IDE thì chỉ cần `docker compose up -d --wait` để có PostgreSQL, Keycloak, Kafka và Mailpit. Các biến môi trường của service nằm ở [Deployment & Operations §3](docs/10-operations/deployment-and-operations.md#3-cấu-hình).
 
 ## Tài liệu
 

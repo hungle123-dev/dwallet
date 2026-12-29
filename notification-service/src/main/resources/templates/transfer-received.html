@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<p>Bạn vừa nhận được tiền.</p>
+<table>
+    <tr><td>Người gửi</td><td><b th:text="${transfer.senderName}"></b></td></tr>
+    <tr><td>Số tiền</td><td><b th:text="${amount}"></b></td></tr>
+    <tr><td>Thời gian</td><td><b th:text="${completedAt}"></b></td></tr>
+    <tr><td>Mã giao dịch</td><td><b th:text="${transfer.transactionId}"></b></td></tr>
+</table>
+<p>Nếu bạn không thực hiện hoặc không nhận ra giao dịch này, hãy liên hệ dwallet.</p>
+</body>
+</html>

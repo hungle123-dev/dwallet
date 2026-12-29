@@ -92,6 +92,18 @@ services:
       start_period: 30s
       retries: 12
 
+  # Hộp thư giả: nhận mọi email, xem ở http://localhost:8025, không gửi đi đâu.
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    mem_limit: 64m
+    ports:
+      - "127.0.0.1:${SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+    healthcheck:
+      test: wget -qO- http://127.0.0.1:8025/readyz
+      interval: 5s
+      retries: 12
+
   user-service:
     <<: *app
     build: user-service
@@ -159,6 +171,28 @@ services:
     healthcheck:
       <<: *app-healthcheck
       test: wget -qO- http://127.0.0.1:8083/actuator/health/readiness
+
+  notification-service:
+    <<: *app
+    build: notification-service
+    environment:
+      <<: *keycloak-env
+      NOTIFICATION_DB_URL: jdbc:postgresql://postgres:5432/notification_db
+      NOTIFICATION_DB_USER: notification_db
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+    depends_on:
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+    healthcheck:
+      <<: *app-healthcheck
+      test: wget -qO- http://127.0.0.1:8085/actuator/health/readiness
 
   api-gateway:
     <<: *app

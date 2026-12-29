@@ -1,8 +1,12 @@
 package com.dwallet.common.event.inbox;
 
+import com.dwallet.common.event.KafkaLogConfig;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.common.TopicPartition;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.TransientDataAccessException;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -13,8 +17,10 @@ import org.springframework.transaction.TransactionException;
 import org.springframework.util.backoff.BackOff;
 import org.springframework.util.backoff.FixedBackOff;
 
+@Slf4j
 @Configuration
 @EnableScheduling
+@Import(KafkaLogConfig.class)
 public class InboxConfig {
 
     public static final String DEAD_LETTER_SUFFIX = ".dlt";
@@ -27,7 +33,12 @@ public class InboxConfig {
         //partition -1: để Kafka tự chọn
         var deadLetter = new DeadLetterPublishingRecoverer(kafkaTemplate,
                 (record, exception) -> new TopicPartition(record.topic() + DEAD_LETTER_SUFFIX, -1));
-        var handler = new DefaultErrorHandler(deadLetter, new FixedBackOff(1_000, 3));
+        var handler = new DefaultErrorHandler((record, exception) -> {
+            //chỉ ghi loại lỗi, vì nội dung lỗi có thể chứa dữ liệu của message
+            log.error("Moving {}-{}@{} to the dead letter topic: {}", record.topic(), record.partition(),
+                    record.offset(), NestedExceptionUtils.getMostSpecificCause(exception).getClass().getSimpleName());
+            deadLetter.accept(record, exception);
+        }, new FixedBackOff(1_000, 3));
         handler.addNotRetryableExceptions(InvalidEventException.class);
         handler.setBackOffFunction((record, exception) -> isDatabaseUnavailable(exception) ? WAIT_FOR_DATABASE : null);
         return handler;

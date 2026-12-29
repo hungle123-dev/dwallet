@@ -81,6 +81,7 @@ flowchart TB
 | TC-MSG-02 | Kill service sau khi commit nhưng trước khi publish | Message vẫn được publish sau khi restart |
 | TC-MSG-03 | Consumer nhận message trùng | Xử lý 1 lần (inbox) |
 | TC-MSG-04 | Consumer ném exception liên tục | Message vào DLT sau 3 lần retry |
+| TC-MSG-05 | Event giao dịch tới hai lần, hoặc gửi được một người rồi lỗi | Mỗi người nhận đúng 1 email |
 
 ### 3.5 Security
 | ID | Kịch bản | Kỳ vọng |

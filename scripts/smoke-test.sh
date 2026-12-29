@@ -81,6 +81,22 @@ expect 200 GET "/api/v1/transactions/$id" '"history"' "$bob"
 expect 200 GET '/api/v1/wallets/me/statement?limit=1' "\"transactionReferenceId\":\"$id\"" "$alice"
 expect 200 GET '/api/v1/wallets/me/statement?limit=1' "\"transactionReferenceId\":\"$id\"" "$bob"
 
+# Cả hai bên nhận email trong 30 giây. Lệnh chuyển đã gửi hai lần nhưng mỗi người chỉ có một email.
+emails() {
+    curl -sS --fail-with-body "http://localhost:${MAILPIT_PORT:-8025}/api/v1/search?query=%22$id%22" |
+        sed -E 's/.*"messages_count":([0-9]+).*/\1/'
+}
+for _ in {1..30}; do
+    [[ "$(emails)" == 2 ]] && break
+    sleep 1
+done
+sleep 2
+if [[ "$(emails)" != 2 ]]; then
+    echo "FAILED  expected 2 emails about transaction $id but got $(emails)" >&2
+    exit 1
+fi
+echo "OK      alice and bob each got one email"
+
 expect 404 POST /internal/postings '"code":"RESOURCE_NOT_FOUND"' "$service"
 
 docker compose --profile apps stop user-service &>/dev/null

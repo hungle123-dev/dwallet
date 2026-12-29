@@ -7,7 +7,7 @@
 
 Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mục tiêu và điều kiện hoàn thành của từng milestone nằm ở [Roadmap](roadmap.md). Xong việc nào thì đánh dấu việc đó trong cùng Pull Request.
 
-**Việc tiếp theo:** M3, gửi event giao dịch.
+**Việc tiếp theo:** M3, retry topic và gửi lại message từ DLT.
 
 ---
 
@@ -54,8 +54,8 @@ Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mụ
 ## M3: Thông báo
 
 - [x] transaction-service gửi `TransactionCompleted`, `TransactionFailed`
-- [ ] Thêm Mailpit vào Docker Compose
-- [ ] notification-service gửi email, không gửi trùng (FR-TRF-05)
+- [x] Thêm Mailpit vào Docker Compose
+- [x] notification-service gửi email, không gửi trùng (FR-TRF-05)
 - [ ] Retry topic và script gửi lại message từ DLT
 
 ## M4: Nạp, rút và đối soát

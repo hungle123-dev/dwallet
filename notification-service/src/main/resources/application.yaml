@@ -1,0 +1,39 @@
+spring:
+  application:
+    name: notification-service
+  config:
+    import: classpath:common.yaml
+  datasource:
+    url: ${NOTIFICATION_DB_URL}
+    username: ${NOTIFICATION_DB_USER}
+    password: ${NOTIFICATION_DB_PASSWORD}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
+    consumer:
+      group-id: notification-service
+      # Service khởi động sau khi event đã được gửi thì vẫn phải đọc được.
+      auto-offset-reset: earliest
+      # Ít message mỗi đợt: máy chủ email chậm thì vẫn xong trước khi Kafka coi service này đã chết.
+      max-poll-records: 5
+  mail:
+    host: ${SMTP_HOST}
+    port: ${SMTP_PORT}
+    properties:
+      # Mặc định là chờ mãi, khi đó một máy chủ email treo sẽ chặn mọi thông báo sau.
+      "[mail.smtp.connectiontimeout]": 5000
+      # Đủ lâu cho máy chủ email chậm: hết giờ thì không biết email đã đi hay chưa, và phải gửi lại.
+      "[mail.smtp.timeout]": 20000
+      "[mail.smtp.writetimeout]": 5000
+      # Email đã được nhận thì không coi lỗi lúc đóng kết nối là gửi thất bại.
+      "[mail.smtp.quitwait]": false
+server:
+  port: 8085
+dwallet:
+  mail:
+    from: no-reply@dwallet.local
+management:
+  endpoint:
+    health:
+      group:
+        readiness:
+          include: readinessState,db
