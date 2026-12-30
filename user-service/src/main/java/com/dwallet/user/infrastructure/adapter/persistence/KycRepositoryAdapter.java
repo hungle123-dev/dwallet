@@ -56,6 +56,11 @@ public class KycRepositoryAdapter implements KycRepositoryPort {
     }
 
     @Override
+    public boolean isVerifiedFace(UUID userId, String faceSample) {
+        return repository.existsByUserIdAndStatusAndFaceHash(userId, KycStatus.VERIFIED, hash.of(faceSample));
+    }
+
+    @Override
     public void verify(UUID id, Instant reviewedAt) {
         finish(id, KycStatus.VERIFIED, null, reviewedAt);
     }

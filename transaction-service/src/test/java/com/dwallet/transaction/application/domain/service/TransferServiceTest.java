@@ -1,5 +1,6 @@
 package com.dwallet.transaction.application.domain.service;
 
+import com.dwallet.common.exception.ErrorType;
 import com.dwallet.transaction.application.domain.model.Currency;
 import com.dwallet.transaction.application.domain.model.LimitPolicy;
 import com.dwallet.transaction.application.domain.model.Party;
@@ -8,11 +9,14 @@ import com.dwallet.transaction.application.domain.model.Transaction;
 import com.dwallet.transaction.application.domain.model.TransactionStatus;
 import com.dwallet.transaction.application.domain.model.TransferCommand;
 import com.dwallet.transaction.application.exception.AmountTooSmallException;
+import com.dwallet.transaction.application.exception.FaceCheckRequiredException;
 import com.dwallet.transaction.application.exception.IdempotencyKeyReusedException;
+import com.dwallet.transaction.application.exception.KycRequiredException;
 import com.dwallet.transaction.application.exception.LimitExceededException;
 import com.dwallet.transaction.application.exception.RecipientNotFoundException;
 import com.dwallet.transaction.application.exception.SelfTransferException;
 import com.dwallet.transaction.application.exception.ServiceUnavailableException;
+import com.dwallet.transaction.application.exception.UserServiceRejectedException;
 import com.dwallet.transaction.application.port.LimitUsagePort;
 import com.dwallet.transaction.application.port.TransactionEventPort;
 import com.dwallet.transaction.application.port.TransactionRepositoryPort;
@@ -20,13 +24,17 @@ import com.dwallet.transaction.application.port.UserServicePort;
 import com.dwallet.transaction.application.port.WalletServicePort;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -35,7 +43,6 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -60,7 +67,7 @@ class TransferServiceTest {
     private final TransactionEventPort events = mock(TransactionEventPort.class);
 
     private final LimitPolicy limits = new LimitPolicy(
-            new LimitPolicy.Limit(2_000_000, 5_000_000), new LimitPolicy.Limit(50_000_000, 100_000_000));
+            20_000_000, 50_000_000, 100_000_000, 10_000_000, 20_000_000);
 
     private final TransferService service = new TransferService(repository, users, wallets,
             new TransactionRecorder(repository, limitUsage, events, limits, clock), clock);
@@ -75,15 +82,16 @@ class TransferServiceTest {
     @BeforeEach
     void setUp() {
         when(users.findByPhoneNumber("+84900000002"))
-                .thenReturn(Optional.of(new Party(recipient, "Bob T***", "bob@example.com", "NONE")));
-        when(users.verifyPin(sender, "281947")).thenReturn(new Party(sender, "Alice N***", "alice@example.com", "NONE"));
+                .thenReturn(Optional.of(new Party(recipient, "Bob T***", "bob@example.com", "VERIFIED")));
+        when(users.verifyPin(sender, "281947", null)).thenReturn(new Party(sender, "Alice N***", "alice@example.com", "VERIFIED"));
         when(repository.create(any())).thenAnswer(invocation -> {
             Transaction transaction = invocation.getArgument(0);
             stored = transaction.toBuilder().id(UUID.randomUUID()).build();
             return Optional.of(stored);
         });
         when(repository.lock(any())).thenAnswer(invocation -> Optional.of(stored));
-        when(limitUsage.reserve(any(), any(), anyLong(), anyLong())).thenReturn(true);
+        when(limitUsage.reserveDay(any(), any(), anyLong(), anyLong())).thenReturn(OptionalLong.of(150_000));
+        when(limitUsage.reserveMonth(any(), any(), anyLong(), anyLong())).thenReturn(OptionalLong.of(150_000));
         when(wallets.isAvailable()).thenReturn(true);
     }
 
@@ -131,7 +139,7 @@ class TransferServiceTest {
         var second = service.transfer(command().pin("000000").build());
 
         assertSame(first, second);
-        verify(users, never()).verifyPin(sender, "000000");
+        verify(users, never()).verifyPin(sender, "000000", null);
     }
 
     @Test
@@ -161,9 +169,30 @@ class TransferServiceTest {
     }
 
     @Test
+    void shouldReplayWhenConcurrentRequestUsedUpTheFaceCheck() {
+        //given same request that used the token and saved its transaction first
+        when(wallets.post(any())).thenReturn(PostingOutcome.posted());
+        var first = service.transfer(command().build());
+        when(users.verifyPin(sender, "281947", "token")).thenThrow(invalidFaceCheck());
+        when(repository.findByIdempotencyKey(sender, "key"))
+                .thenReturn(Optional.empty(), Optional.of(first));
+
+        assertSame(first, service.transfer(command().faceCheckToken("token").build()));
+    }
+
+    @Test
+    void shouldPassOnRejectionWhenThereIsNoTransaction() {
+        when(users.verifyPin(sender, "281947", "token")).thenThrow(invalidFaceCheck());
+
+        assertThrows(UserServiceRejectedException.class,
+                () -> service.transfer(command().faceCheckToken("token").build()));
+        verify(repository, never()).create(any());
+    }
+
+    @Test
     void shouldRejectAmountBelowMinimum() {
         assertThrows(AmountTooSmallException.class, () -> service.transfer(command().amount(999).build()));
-        verify(users, never()).verifyPin(any(), any());
+        verify(users, never()).verifyPin(any(), any(), any());
     }
 
     @Test
@@ -177,16 +206,16 @@ class TransferServiceTest {
     @Test
     void shouldRejectTransferToYourself() {
         when(users.findByPhoneNumber("+84900000002"))
-                .thenReturn(Optional.of(new Party(sender, "Alice N***", "alice@example.com", "NONE")));
+                .thenReturn(Optional.of(new Party(sender, "Alice N***", "alice@example.com", "VERIFIED")));
 
         assertThrows(SelfTransferException.class, () -> service.transfer(command().build()));
-        verify(users, never()).verifyPin(any(), any());
+        verify(users, never()).verifyPin(any(), any(), any());
     }
 
     @Test
     void shouldSaveHashThatDoesNotDependOnPin() {
         when(wallets.post(any())).thenReturn(PostingOutcome.posted());
-        when(users.verifyPin(sender, "640285")).thenReturn(new Party(sender, "Alice N***", "alice@example.com", "NONE"));
+        when(users.verifyPin(sender, "640285", null)).thenReturn(new Party(sender, "Alice N***", "alice@example.com", "VERIFIED"));
         var captor = ArgumentCaptor.forClass(Transaction.class);
 
         service.transfer(command().build());
@@ -204,23 +233,44 @@ class TransferServiceTest {
 
         //2026-03-01T17:30Z is already the next day in Vietnam
         var day = LocalDate.of(2026, 3, 2);
-        verify(limitUsage).reserve(sender, day, 150_000, 5_000_000);
+        verify(limitUsage).reserveDay(sender, day, 150_000, 50_000_000);
+        verify(limitUsage).reserveMonth(sender, day, 150_000, 100_000_000);
         verify(limitUsage).release(sender, day, 150_000);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"NONE", "PENDING", "REJECTED"})
+    void shouldRejectSenderWhoIsNotVerified(String kycStatus) {
+        when(users.verifyPin(sender, "281947", null))
+                .thenReturn(new Party(sender, "Alice N***", "alice@example.com", kycStatus));
+
+        assertThrows(KycRequiredException.class, () -> service.transfer(command().build()));
+        verify(repository, never()).create(any());
+    }
+
     @Test
-    void shouldAllowMoreForVerifiedSender() {
+    void shouldAskForFaceCheckWhenDayGoesOverThreshold() {
+        when(limitUsage.reserveDay(any(), any(), anyLong(), anyLong())).thenReturn(OptionalLong.of(20_000_001));
+
+        assertThrows(FaceCheckRequiredException.class, () -> service.transfer(command().build()));
+        verify(wallets, never()).post(any());
+    }
+
+    @Test
+    void shouldAcceptLargeTransferWithFaceCheck() {
         when(wallets.post(any())).thenReturn(PostingOutcome.posted());
-        when(users.verifyPin(sender, "281947")).thenReturn(new Party(sender, "Alice N***", "alice@example.com", "VERIFIED"));
+        when(users.verifyPin(sender, "281947", "token"))
+                .thenReturn(new Party(sender, "Alice N***", "alice@example.com", "VERIFIED"));
+        when(limitUsage.reserveDay(any(), any(), anyLong(), anyLong())).thenReturn(OptionalLong.of(20_000_001));
 
-        service.transfer(command().amount(50_000_000).build());
+        var result = service.transfer(command().amount(20_000_000).faceCheckToken("token").build());
 
-        verify(limitUsage).reserve(eq(sender), any(), eq(50_000_000L), eq(100_000_000L));
+        assertEquals(TransactionStatus.COMPLETED, result.getStatus());
     }
 
     @Test
     void shouldRejectAmountOverLimitForOneTransfer() {
-        var command = command().amount(2_000_001).build();
+        var command = command().amount(20_000_001).build();
 
         assertThrows(LimitExceededException.class, () -> service.transfer(command));
         verify(repository, never()).create(any());
@@ -228,7 +278,7 @@ class TransferServiceTest {
 
     @Test
     void shouldNotPostWhenDailyLimitIsUsedUp() {
-        when(limitUsage.reserve(any(), any(), anyLong(), anyLong())).thenReturn(false);
+        when(limitUsage.reserveDay(any(), any(), anyLong(), anyLong())).thenReturn(OptionalLong.empty());
 
         assertThrows(LimitExceededException.class, () -> service.transfer(command().build()));
         verify(wallets, never()).post(any());
@@ -278,8 +328,12 @@ class TransferServiceTest {
         when(wallets.isAvailable()).thenReturn(false);
 
         assertThrows(ServiceUnavailableException.class, () -> service.transfer(command().build()));
-        verify(users, never()).verifyPin(any(), any());
+        verify(users, never()).verifyPin(any(), any(), any());
         verify(repository, never()).create(any());
+    }
+
+    private UserServiceRejectedException invalidFaceCheck() {
+        return new UserServiceRejectedException(ErrorType.REJECTED, "INVALID_FACE_CHECK", "message", Map.of());
     }
 
     private TransferCommand.TransferCommandBuilder command() {

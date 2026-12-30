@@ -6,6 +6,9 @@ import java.util.UUID;
 
 public interface VerifyPin {
 
-    UserSummary verifyPin(UUID userId, String pin);
+    /**
+     * @param faceCheckToken trống nếu không kèm xác thực khuôn mặt; có thì phải dùng được, và chỉ dùng được một lần
+     */
+    UserSummary verifyPin(UUID userId, String pin, String faceCheckToken);
 
 }

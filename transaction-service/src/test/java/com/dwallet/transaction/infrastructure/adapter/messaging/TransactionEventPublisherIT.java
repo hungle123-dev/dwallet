@@ -162,7 +162,7 @@ class TransactionEventPublisherIT extends AbstractIT {
     }
 
     private String user(UUID id, String maskedName, String email) {
-        return "{\"id\":\"%s\",\"maskedName\":\"%s\",\"email\":\"%s\",\"kycStatus\":\"NONE\"}"
+        return "{\"id\":\"%s\",\"maskedName\":\"%s\",\"email\":\"%s\",\"kycStatus\":\"VERIFIED\"}"
                 .formatted(id, maskedName, email);
     }
 

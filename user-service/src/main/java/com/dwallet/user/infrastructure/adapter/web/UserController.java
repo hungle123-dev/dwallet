@@ -1,6 +1,8 @@
 package com.dwallet.user.infrastructure.adapter.web;
 
 import com.dwallet.user.api.UsersApi;
+import com.dwallet.user.api.model.FaceCheckDTO;
+import com.dwallet.user.api.model.FaceCheckRequestDTO;
 import com.dwallet.user.api.model.KycRequestDTO;
 import com.dwallet.user.api.model.KycResponseDTO;
 import com.dwallet.user.api.model.PinChangeDTO;
@@ -26,6 +28,8 @@ public class UserController implements UsersApi {
 
     private final KycWebAdapter kycAdapter;
 
+    private final FaceCheckWebAdapter faceCheckAdapter;
+
     @Override
     public ResponseEntity<UserDTO> getMyProfile() {
         return ResponseEntity.ok(adapter.getMyProfile());
@@ -45,6 +49,11 @@ public class UserController implements UsersApi {
     @Override
     public ResponseEntity<KycResponseDTO> submitMyKyc(KycRequestDTO request) {
         return ResponseEntity.accepted().body(kycAdapter.submitMyKyc(request));
+    }
+
+    @Override
+    public ResponseEntity<FaceCheckDTO> checkMyFace(FaceCheckRequestDTO request) {
+        return ResponseEntity.status(CREATED).body(faceCheckAdapter.checkMyFace(request.getFaceSample()));
     }
 
     @Override

@@ -8,8 +8,10 @@ import com.dwallet.transaction.application.domain.model.TransactionType;
 import com.dwallet.transaction.application.domain.model.TransferCommand;
 import com.dwallet.transaction.application.exception.AmountTooSmallException;
 import com.dwallet.transaction.application.exception.IdempotencyKeyReusedException;
+import com.dwallet.transaction.application.exception.KycRequiredException;
 import com.dwallet.transaction.application.exception.RecipientNotFoundException;
 import com.dwallet.transaction.application.exception.ServiceUnavailableException;
+import com.dwallet.transaction.application.exception.UserServiceRejectedException;
 import com.dwallet.transaction.application.exception.SelfTransferException;
 import com.dwallet.transaction.application.port.TransactionRepositoryPort;
 import com.dwallet.transaction.application.port.TransferWebPort;
@@ -63,10 +65,21 @@ public class TransferService implements TransferWebPort {
         if (recipient.id().equals(command.getUserId())) {
             throw new SelfTransferException();
         }
-        var sender = userPort.verifyPin(command.getUserId(), command.getPin());
+        Party sender;
+        try {
+            sender = userPort.verifyPin(command.getUserId(), command.getPin(), command.getFaceCheckToken());
+        } catch (UserServiceRejectedException e) {
+            //request trùng chạy cùng lúc có thể đã dùng mất mã khuôn mặt và tạo giao dịch
+            return replay(repositoryPort.findByIdempotencyKey(command.getUserId(), command.getIdempotencyKey())
+                    .orElseThrow(() -> e), requestHash);
+        }
+        if (!sender.isVerified()) {
+            throw new KycRequiredException();
+        }
 
-        var created = recorder.start(
-                newTransfer(command, requestHash, sender, recipient), sender.kycStatus());
+        //user-service đã nhận mã thì mã đúng; mã sai thì lời gọi trên đã ném lỗi
+        var faceChecked = command.getFaceCheckToken() != null;
+        var created = recorder.start(newTransfer(command, requestHash, sender, recipient), faceChecked);
         if (created.isEmpty()) {
             //một request trùng chạy cùng lúc đã tạo trước
             return replay(repositoryPort.findByIdempotencyKey(command.getUserId(), command.getIdempotencyKey())

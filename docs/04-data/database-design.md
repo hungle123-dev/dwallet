@@ -170,6 +170,13 @@ CREATE TABLE limit_usage (
     PRIMARY KEY (user_id, usage_date)
 );
 
+CREATE TABLE monthly_limit_usage (
+    user_id      UUID   NOT NULL,
+    usage_month  DATE   NOT NULL CHECK (extract(DAY FROM usage_month) = 1),   -- ngày đầu tháng
+    used_amount  BIGINT NOT NULL CHECK (used_amount >= 0),
+    PRIMARY KEY (user_id, usage_month)
+);
+
 -- M4
 CREATE TABLE admin_audit_log (
     id          UUID PRIMARY KEY,
@@ -225,6 +232,16 @@ CREATE UNIQUE INDEX uq_kyc_submissions_id_number ON kyc_submissions (id_number_h
 
 -- Mỗi user chỉ có một hồ sơ chờ duyệt.
 CREATE UNIQUE INDEX uq_kyc_submissions_pending ON kyc_submissions (user_id) WHERE status = 'PENDING';
+
+-- Và chỉ có một hồ sơ đã duyệt; cũng dùng để tìm khuôn mặt của user
+CREATE UNIQUE INDEX uq_kyc_submissions_verified ON kyc_submissions (user_id) WHERE status = 'VERIFIED';
+
+-- Mã xác thực khuôn mặt còn hiệu lực. Dùng xong thì xóa
+CREATE TABLE face_checks (
+    user_id     UUID        PRIMARY KEY REFERENCES users (id),
+    token_hash  VARCHAR(64) NOT NULL,            -- HMAC-SHA256
+    expires_at  TIMESTAMPTZ NOT NULL
+);
 
 CREATE TABLE transaction_pins (
     user_id         UUID PRIMARY KEY REFERENCES users(id),

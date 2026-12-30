@@ -3,6 +3,7 @@ package com.dwallet.transaction.application.domain.service;
 import com.dwallet.transaction.application.domain.model.LimitPolicy;
 import com.dwallet.transaction.application.domain.model.Transaction;
 import com.dwallet.transaction.application.domain.model.TransactionStatus;
+import com.dwallet.transaction.application.exception.FaceCheckRequiredException;
 import com.dwallet.transaction.application.exception.LimitExceededException;
 import com.dwallet.transaction.application.port.LimitUsagePort;
 import com.dwallet.transaction.application.port.TransactionEventPort;
@@ -31,21 +32,34 @@ public class TransactionRecorder {
     private final Clock clock;
 
     /**
-     * Tạo giao dịch và trừ hạn mức trong cùng một transaction: vượt hạn mức thì không có giao dịch nào.
+     * Tạo giao dịch và trừ hạn mức trong cùng một transaction: vượt hạn mức hoặc thiếu xác thực khuôn mặt thì không
+     * có giao dịch nào và hạn mức giữ nguyên.
      */
     @Transactional
-    public Optional<Transaction> start(Transaction transaction, String kycStatus) {
-        var limit = limits.of(kycStatus);
-        if (transaction.getAmount() > Math.min(limit.perTransaction(), limit.daily())) {
+    public Optional<Transaction> start(Transaction transaction, boolean faceChecked) {
+        if (transaction.getAmount() > limits.perTransaction()) {
             throw new LimitExceededException(LimitExceededException.PER_TRANSACTION);
         }
         //tạo trước: request trùng thì không trừ hạn mức lần hai
         var created = port.create(transaction);
-        if (created.isPresent() && !limitPort.reserve(
-                transaction.getUserId(), transaction.limitDate(), transaction.getAmount(), limit.daily())) {
-            throw new LimitExceededException(LimitExceededException.DAILY);
+        if (created.isPresent()) {
+            reserveLimits(transaction, faceChecked);
         }
         return created;
+    }
+
+    private void reserveLimits(Transaction transaction, boolean faceChecked) {
+        var userId = transaction.getUserId();
+        var date = transaction.limitDate();
+        var amount = transaction.getAmount();
+        var usedToday = limitPort.reserveDay(userId, date, amount, limits.daily())
+                .orElseThrow(() -> new LimitExceededException(LimitExceededException.DAILY));
+        limitPort.reserveMonth(userId, date, amount, limits.monthly())
+                .orElseThrow(() -> new LimitExceededException(LimitExceededException.MONTHLY));
+        //xét trên tổng vừa cộng, nên nhiều giao dịch nhỏ chạy cùng lúc không lách được
+        if (!faceChecked && limits.requiresFaceCheck(amount, usedToday)) {
+            throw new FaceCheckRequiredException();
+        }
     }
 
     @Transactional

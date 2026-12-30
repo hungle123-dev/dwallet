@@ -25,6 +25,9 @@ public interface KycRepositoryPort {
 
     boolean isIdNumberVerified(String idNumber);
 
+    //có giống khuôn mặt trong hồ sơ đã duyệt của user này không
+    boolean isVerifiedFace(UUID userId, String faceSample);
+
     void verify(UUID id, Instant reviewedAt);
 
     void reject(UUID id, KycRejectReason reason, Instant reviewedAt);

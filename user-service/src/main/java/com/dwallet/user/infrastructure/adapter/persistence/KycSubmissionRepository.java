@@ -29,4 +29,6 @@ public interface KycSubmissionRepository extends JpaRepository<KycSubmissionEnti
 
     boolean existsByIdNumberHashAndStatus(String idNumberHash, KycStatus status);
 
+    boolean existsByUserIdAndStatusAndFaceHash(UUID userId, KycStatus status, String faceHash);
+
 }

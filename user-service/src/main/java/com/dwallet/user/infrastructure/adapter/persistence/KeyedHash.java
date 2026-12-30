@@ -11,7 +11,7 @@ import java.util.HexFormat;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 /**
- * Mã băm HMAC-SHA256, để tra trùng mà không cần giải mã. Phải có khóa: số CCCD ít khả năng nên băm thường dễ bị dò.
+ * Mã băm HMAC-SHA256, để so sánh mà không cần giữ bản gốc. Phải có khóa: số CCCD ít khả năng nên băm thường dễ bị dò.
  */
 @Component
 public class KeyedHash {
