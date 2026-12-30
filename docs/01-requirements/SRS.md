@@ -84,9 +84,9 @@ flowchart LR
 | FR-AUTH-02 | Người dùng đăng nhập theo OIDC Authorization Code + PKCE. | M | Token hợp lệ được gateway chấp nhận. Token hết hạn bị từ chối với `401`. |
 | FR-AUTH-03 | Người dùng làm mới token và đăng xuất. | M | Sau khi logout, refresh token không còn dùng được. |
 | FR-USR-01 | Sau lần đăng nhập đầu, client gọi *onboarding* để tạo hồ sơ. Hệ thống tự động tạo ví. | M | Có `UserRegistered`, sau đó ví ở trạng thái `ACTIVE` với số dư 0 trong ≤ 5 giây. Gọi lại onboarding không tạo thêm ví. |
-| FR-USR-02 | Người dùng xem và cập nhật hồ sơ (họ tên, ngày sinh). | M | Không cho đổi email/SĐT qua API này. |
+| FR-USR-02 | Người dùng xem và cập nhật hồ sơ (họ tên, ngày sinh). | M | Không cho đổi email/SĐT qua API này. Đã KYC thì không đổi được tên. |
 | FR-USR-03 | Người dùng thiết lập và đổi **PIN giao dịch** 6 số. | M | PIN được hash. Đổi PIN phải nhập PIN cũ. |
-| FR-USR-04 | Người dùng nộp thông tin KYC (họ tên, số CCCD, ảnh giả lập). | M | Trạng thái `PENDING` → `VERIFIED`/`REJECTED`. Bản giả lập tự duyệt sau 10 giây nếu số CCCD hợp lệ 12 chữ số. |
+| FR-USR-04 | Người dùng nộp thông tin KYC (họ tên, số CCCD, dữ liệu khuôn mặt giả lập). | M | Trạng thái `PENDING` → `VERIFIED`/`REJECTED`. Bản giả lập tự duyệt sau 10 giây nếu số CCCD đủ 12 chữ số và chưa xác minh cho ai khác; còn lại thì từ chối, được nộp lại. Người dùng nhận email kết quả. |
 | FR-USR-05 | Tra cứu người nhận theo số điện thoại, trả về tên **đã che**. | M | Ví dụ: `Nguyễn V*** A`. Có rate limit chống dò số. |
 
 ### 3.2 Ví (WAL)

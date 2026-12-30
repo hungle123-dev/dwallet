@@ -1,6 +1,8 @@
 package com.dwallet.notification.config;
 
+import com.dwallet.notification.infrastructure.adapter.messaging.EmailRetryTopic;
 import com.dwallet.notification.infrastructure.adapter.messaging.TransactionEventConsumer;
+import com.dwallet.notification.infrastructure.adapter.messaging.UserEventConsumer;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.common.config.TopicConfig;
 import org.springframework.context.annotation.Bean;
@@ -19,8 +21,22 @@ public class KafkaTopicConfig {
     }
 
     @Bean
+    public NewTopic userEvents() {
+        return TopicBuilder.name(UserEventConsumer.TOPIC).partitions(3).replicas(1).build();
+    }
+
+    @Bean
     public NewTopic transactionEventsDeadLetter() {
-        return TopicBuilder.name(TransactionEventConsumer.TOPIC + TransactionEventConsumer.DEAD_LETTER_SUFFIX)
+        return deadLetter(TransactionEventConsumer.TOPIC);
+    }
+
+    @Bean
+    public NewTopic userEventsDeadLetter() {
+        return deadLetter(UserEventConsumer.TOPIC);
+    }
+
+    private NewTopic deadLetter(String topic) {
+        return TopicBuilder.name(topic + EmailRetryTopic.DEAD_LETTER_SUFFIX)
                 .partitions(1)
                 .replicas(1)
                 .config(TopicConfig.RETENTION_MS_CONFIG, String.valueOf(Duration.ofDays(30).toMillis()))

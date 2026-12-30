@@ -52,6 +52,8 @@ paths:
           description: Not allowed for this role
         '404':
           description: Profile has not been created yet
+        '422':
+          description: Name was verified and can no longer be changed
   /api/v1/users/me/onboarding:
     post:
       operationId: onboard
@@ -108,6 +110,35 @@ paths:
           description: PIN is too easy to guess, or the current PIN is wrong
         '423':
           description: PIN is locked
+  /api/v1/users/me/kyc:
+    post:
+      operationId: submitMyKyc
+      description: Submits identity information for a simulated review. A rejected user can submit again
+      tags:
+        - users
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/kycRequestDTO'
+      responses:
+        '202':
+          description: Waiting for review. The result is sent by email and shown in the profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/kycResponseDTO'
+        '400':
+          description: Bad request
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Not allowed for this role
+        '404':
+          description: Profile has not been created yet
+        '409':
+          description: Already waiting for review or verified
   /api/v1/users/lookup:
     get:
       operationId: lookUp
@@ -206,6 +237,38 @@ paths:
           description: PIN is locked
 components:
   schemas:
+    kycRequestDTO:
+      type: object
+      required:
+        - fullName
+        - idNumber
+        - faceSample
+      properties:
+        fullName:
+          description: Name on the identity card. Becomes the name of the profile once verified
+          type: string
+          maxLength: 100
+          # not blank, and PostgreSQL does not store the NUL character
+          pattern: '^[^\x00]*[^\x00\s][^\x00]*$'
+        idNumber:
+          description: Number of the identity card. Anything but 12 digits is rejected by the review
+          type: string
+          format: password
+          minLength: 1
+          maxLength: 20
+        faceSample:
+          description: Any text, stands in for face data because the check is simulated
+          type: string
+          format: password
+          minLength: 1
+          maxLength: 1000
+    kycResponseDTO:
+      type: object
+      required:
+        - kycStatus
+      properties:
+        kycStatus:
+          type: string
     pinChangeDTO:
       type: object
       required:

@@ -287,7 +287,7 @@ class TransactionEventConsumerIT extends AbstractIT {
     private ConsumerRecord<String, String> awaitDeadLetter() {
         var config = Map.<String, Object>of(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers());
         try (var consumer = new KafkaConsumer<>(config, new StringDeserializer(), new StringDeserializer())) {
-            var partitions = List.of(new TopicPartition(TransactionEventConsumer.TOPIC + ".dlt", 0));
+            var partitions = List.of(new TopicPartition(TransactionEventConsumer.TOPIC + ".notification-service.dlt", 0));
             consumer.assign(partitions);
             consumer.seekToBeginning(partitions);
             return await().pollInSameThread().atMost(TIMEOUT).until(() -> consumer.poll(Duration.ofMillis(500))

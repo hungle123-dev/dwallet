@@ -1,11 +1,13 @@
 package com.dwallet.user.application.domain.service;
 
+import com.dwallet.user.application.domain.model.KycStatus;
 import com.dwallet.user.application.domain.model.NewUser;
 import com.dwallet.user.application.domain.model.OnboardingResult;
 import com.dwallet.user.application.domain.model.ProfileUpdate;
 import com.dwallet.user.application.domain.model.User;
 import com.dwallet.user.application.domain.model.UserSummary;
 import com.dwallet.user.application.exception.InvalidDateOfBirthException;
+import com.dwallet.user.application.exception.NameVerifiedException;
 import com.dwallet.user.application.exception.NotOnboardedException;
 import com.dwallet.user.application.port.UserEventPort;
 import com.dwallet.user.application.port.UserRepositoryPort;
@@ -58,6 +60,11 @@ public class UserService implements UserWebPort {
         if (dateOfBirth != null
                 && (dateOfBirth.isBefore(EARLIEST_BIRTHDAY) || !dateOfBirth.isBefore(LocalDate.now(clock)))) {
             throw new InvalidDateOfBirthException();
+        }
+        //khóa trước khi xem trạng thái, để tên vừa được duyệt không bị lần sửa này ghi đè
+        var user = port.lock(update.userId()).orElseThrow(NotOnboardedException::new);
+        if (update.fullName() != null && user.getKycStatus() == KycStatus.VERIFIED) {
+            throw new NameVerifiedException();
         }
         port.update(update);
         return read(update.userId());

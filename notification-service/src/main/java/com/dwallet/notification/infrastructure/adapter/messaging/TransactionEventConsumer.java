@@ -4,15 +4,9 @@ import com.dwallet.common.event.inbox.EventReader;
 import com.dwallet.common.event.inbox.InvalidEventException;
 import com.dwallet.notification.application.domain.model.Transfer;
 import com.dwallet.notification.application.usecase.NotifyTransfer;
-import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
-import org.springframework.kafka.annotation.BackOff;
 import org.springframework.kafka.annotation.DltHandler;
 import org.springframework.kafka.annotation.KafkaListener;
-import org.springframework.kafka.annotation.RetryableTopic;
-import org.springframework.kafka.retrytopic.DltStrategy;
-import org.springframework.kafka.retrytopic.SameIntervalTopicReuseStrategy;
-import org.springframework.kafka.retrytopic.TopicSuffixingStrategy;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
@@ -23,13 +17,10 @@ import tools.jackson.databind.json.JsonMapper;
 import java.time.Instant;
 import java.util.UUID;
 
-@Slf4j
 @Component
 public class TransactionEventConsumer {
 
     public static final String TOPIC = "transaction.events.v1";
-
-    public static final String DEAD_LETTER_SUFFIX = ".dlt";
 
     private final EventReader eventReader;
 
@@ -37,30 +28,18 @@ public class TransactionEventConsumer {
 
     private final NotifyTransfer notifyTransfer;
 
-    public TransactionEventConsumer(EventReader eventReader, JsonMapper jsonMapper, NotifyTransfer notifyTransfer) {
+    private final DeadLetterRecorder deadLetterRecorder;
+
+    public TransactionEventConsumer(EventReader eventReader, JsonMapper jsonMapper, NotifyTransfer notifyTransfer,
+                                    DeadLetterRecorder deadLetterRecorder) {
         this.eventReader = eventReader;
         this.payloadReader = jsonMapper.readerFor(TransactionPayload.class)
                 .without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
         this.notifyTransfer = notifyTransfer;
+        this.deadLetterRecorder = deadLetterRecorder;
     }
 
-    //gửi lại sau 1, 5 và 25 phút qua các topic riêng, nên email lỗi không chặn event sau
-    @RetryableTopic(
-            attempts = "4",
-            backOff = @BackOff(
-                    delayString = "${dwallet.retry.first-delay}",
-                    multiplier = 5,
-                    maxDelayString = "${dwallet.retry.max-delay}"),
-            //message sai khuôn thì vào thẳng DLT
-            exclude = InvalidEventException.class,
-            traversingCauses = "true",
-            retryTopicSuffix = ".retry",
-            dltTopicSuffix = DEAD_LETTER_SUFFIX,
-            topicSuffixingStrategy = TopicSuffixingStrategy.SUFFIX_WITH_INDEX_VALUE,
-            //luôn đủ ba topic, dù cấu hình làm hai lần chờ bằng nhau
-            sameIntervalTopicReuseStrategy = SameIntervalTopicReuseStrategy.MULTIPLE_TOPICS,
-            //lỗi khi xử lý DLT thì chỉ ghi log, không gửi lại vào chính DLT
-            dltStrategy = DltStrategy.FAIL_ON_ERROR)
+    @EmailRetryTopic
     @KafkaListener(topics = TOPIC)
     public void consume(String message) {
         var event = eventReader.read(message);
@@ -81,16 +60,9 @@ public class TransactionEventConsumer {
         }
     }
 
-    //message vẫn nằm trong DLT để người vận hành xem và gửi lại
     @DltHandler
     public void giveUp(ConsumerRecord<String, String> message) {
-        log.error("Gave up on message {}-{}@{}, key {}",
-                message.topic(), message.partition(), message.offset(), message.key());
-        try {
-            notifyTransfer.giveUp(eventReader.read(message.value()).eventId());
-        } catch (InvalidEventException e) {
-            log.error("Message cannot be read: {}", e.getMessage());
-        }
+        deadLetterRecorder.record(message);
     }
 
     //nạp và rút tiền (M4) sẽ có mẫu email riêng

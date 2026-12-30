@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Gửi lại message từ dead letter topic về topic gốc, sau khi đã sửa nguyên nhân. Ví dụ:
-#   scripts/replay-dlt.sh transaction.events.v1.dlt transaction.events.v1
+#   scripts/replay-dlt.sh transaction.events.v1.notification-service.dlt transaction.events.v1
 # Message hỏng, không cần gửi lại thì ghi offset của nó ở cuối để bỏ qua:
-#   scripts/replay-dlt.sh transaction.events.v1.dlt transaction.events.v1 12 15
+#   scripts/replay-dlt.sh transaction.events.v1.notification-service.dlt transaction.events.v1 12 15
 # Chạy lại thì chỉ gửi những message mới vào DLT sau lần trước. Quá 7 ngày không chạy thì Kafka quên mốc này và
 # script gửi lại từ đầu; bên nhận chống xử lý trùng nên không sao.
 set -euo pipefail

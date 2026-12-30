@@ -32,7 +32,7 @@ expect 401 GET /api/v1/users/me '"code":"UNAUTHENTICATED"'
 
 # Chạy lại trên dữ liệu cũ thì alice đã có hồ sơ.
 expect '404|200' GET /api/v1/users/me '' "$alice"
-expect '201|200' POST /api/v1/users/me/onboarding '"kycStatus":"NONE"' "$alice"
+expect '201|200' POST /api/v1/users/me/onboarding '"kycStatus":' "$alice"
 expect 200 POST /api/v1/users/me/onboarding '"email":"alice@dwallet.local"' "$alice"
 expect 200 GET /api/v1/users/me '"phoneNumber":"+84900000001"' "$alice"
 
@@ -43,6 +43,15 @@ for _ in {1..10}; do
 done
 expect 200 GET /api/v1/wallets/me '"status":"ACTIVE"' "$alice"
 expect 200 GET /api/v1/wallets/me/statement '"items"' "$alice"
+
+# KYC được duyệt sau 10 giây. Chạy lại trên dữ liệu cũ thì alice đã được duyệt.
+kyc='{"fullName":"Alice Nguyen","idNumber":"001099000001","faceSample":"face-of-alice"}'
+expect '202|409' POST /api/v1/users/me/kyc '' "$alice" "$kyc"
+for _ in {1..20}; do
+    curl -s -H "Authorization: Bearer $alice" "$BASE_URL/api/v1/users/me" | grep -qF '"kycStatus":"VERIFIED"' && break
+    sleep 1
+done
+expect 200 GET /api/v1/users/me '"kycStatus":"VERIFIED"' "$alice"
 
 # Chuyển tiền: bob cần có hồ sơ và ví, alice cần có tiền và PIN.
 bob="$(scripts/get-token.sh bob)"

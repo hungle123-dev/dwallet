@@ -12,7 +12,7 @@ import java.util.UUID;
  */
 @Value
 @Builder
-public class Transfer {
+public class Transfer implements EmailContent {
 
     UUID transactionId;
 

@@ -11,7 +11,4 @@ public interface NotifyTransfer {
 
     void transferFailed(UUID eventId, Transfer transfer);
 
-    //đã thử lại hết số lần
-    void giveUp(UUID eventId);
-
 }

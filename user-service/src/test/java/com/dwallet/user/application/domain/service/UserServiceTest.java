@@ -5,6 +5,7 @@ import com.dwallet.user.application.domain.model.NewUser;
 import com.dwallet.user.application.domain.model.ProfileUpdate;
 import com.dwallet.user.application.domain.model.User;
 import com.dwallet.user.application.exception.InvalidDateOfBirthException;
+import com.dwallet.user.application.exception.NameVerifiedException;
 import com.dwallet.user.application.exception.NotOnboardedException;
 import com.dwallet.user.application.port.UserEventPort;
 import com.dwallet.user.application.port.UserRepositoryPort;
@@ -71,9 +72,28 @@ class UserServiceTest {
     void shouldAcceptPastDateOfBirth(LocalDate dateOfBirth) {
         var update = new ProfileUpdate(UUID.randomUUID(), null, dateOfBirth);
         var user = User.builder().id(update.userId()).build();
+        when(port.lock(update.userId())).thenReturn(Optional.of(user));
         when(port.read(update.userId())).thenReturn(Optional.of(user));
 
         assertEquals(user, service.update(update));
+        verify(port).update(update);
+    }
+
+    @Test
+    void shouldNotRenameVerifiedUser() {
+        //given verified user
+        var user = User.builder().id(UUID.randomUUID()).kycStatus(KycStatus.VERIFIED).build();
+        when(port.lock(user.getId())).thenReturn(Optional.of(user));
+        when(port.read(user.getId())).thenReturn(Optional.of(user));
+
+        //when name is changed, then it is rejected
+        var rename = new ProfileUpdate(user.getId(), "Someone Else", null);
+        assertThrows(NameVerifiedException.class, () -> service.update(rename));
+        verify(port, never()).update(rename);
+
+        //and date of birth can still be changed
+        var update = new ProfileUpdate(user.getId(), null, LocalDate.of(1995, 4, 20));
+        service.update(update);
         verify(port).update(update);
     }
 

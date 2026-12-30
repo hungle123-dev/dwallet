@@ -53,6 +53,8 @@ public abstract class AbstractIT {
         //test song song xếp hàng chờ khóa, máy CI chậm thì 1 giây không đủ
         registry.add("spring.datasource.hikari.connection-timeout", () -> 30_000);
         registry.add("spring.datasource.hikari.connection-init-sql", () -> "SET lock_timeout = '30s'");
+        registry.add("KYC_ENCRYPTION_KEY", () -> "0f".repeat(32));
+        registry.add("KYC_HASH_KEY", () -> "hash-key-of-tests".repeat(2));
         registry.add("KAFKA_BOOTSTRAP_SERVERS", KAFKA::getBootstrapServers);
         registry.add("KEYCLOAK_ISSUER_URI", () -> "http://localhost/realms/test");
         registry.add("KEYCLOAK_JWKS_URI", () -> "http://localhost/realms/test/certs");
