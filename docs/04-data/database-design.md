@@ -69,7 +69,7 @@ erDiagram
     }
 ```
 
-> Migration hiện tại chưa có `fee` và `reversal_of`; hai cột này được thêm cùng luồng rút tiền và đảo giao dịch.
+> Migration hiện tại chưa có `reversal_of`; cột này được thêm cùng chức năng đảo giao dịch.
 
 **Quyết định thiết kế**
 
@@ -86,6 +86,7 @@ erDiagram
 | `CHECK (account_type IN ('SYSTEM_TOPUP_SETTLEMENT', 'SYSTEM_PAYOUT_SETTLEMENT') OR balance >= 0)` (INV-3) | Lớp phòng thủ cuối sau kiểm tra trong code (BR-01). Chỉ tài khoản settlement của hệ thống được âm. Viết thẳng theo loại, không có cột `allow_negative`: quyền được âm gắn với loại tài khoản, có cột thì một dòng có thể khai sai |
 | Unique partial index `uq_accounts_system` trên `(account_type, currency) WHERE owner_id IS NULL` | Mỗi loại tài khoản hệ thống chỉ có một tài khoản cho mỗi loại tiền (ví dụ không thể có hai `SYSTEM_WITHDRAW_SUSPENSE`) |
 | `CHECK ((posting_type = 'REVERSAL') = (reversal_of IS NOT NULL))` + unique partial index `uq_ledger_tx_reversal_of` | REVERSAL luôn trỏ tới posting gốc, loại khác không bao giờ trỏ, và một posting chỉ bị đảo một lần |
+| `CHECK` phí: không âm, và chỉ `WITHDRAW_*` được khác 0 | Chuyển và nạp tiền không có phí. Bút toán của chúng không có dòng phí, nên phí khác 0 là sai |
 | CHECK giá trị enum (`chk_*_type`, `chk_*_status`, `chk_*_currency`, `chk_ledger_entries_direction`) | Giá trị lạ không vào được DB, kể cả khi ghi bằng SQL tay |
 | `CHECK ((account_type = 'USER_WALLET') = (owner_id IS NOT NULL))` | Ví user luôn có chủ, tài khoản hệ thống không có chủ |
 | UUID tài khoản hệ thống cố định (`00000000-0000-7000-8000-00000000000{1..4}`) | Code và cấu hình tham chiếu được mà không cần tra cứu |

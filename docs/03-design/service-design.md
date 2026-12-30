@@ -116,10 +116,10 @@ Toàn bộ chạy trong **một** DB transaction:
 
 1. Từ loại lệnh, xác định các tài khoản liên quan (§3.2).
 2. **Khóa** các tài khoản đó, luôn theo thứ tự `id` tăng dần. Thiếu ví thì trả `WALLET_NOT_FOUND`.
-3. Đọc các lệnh đã ghi cùng `referenceId`.
-   - Trùng cả loại lệnh lẫn nội dung: trả lại kết quả cũ, không ghi gì.
-   - Trùng loại lệnh nhưng khác nội dung: `IDEMPOTENCY_KEY_REUSED`. Khác mỗi `description` thì vẫn là cùng lệnh.
-4. Với `RELEASE` và `SETTLE`: kiểm INV-8.
+3. Với `RELEASE` và `SETTLE`: kiểm INV-8. Khác ví, số tiền hay phí của `HOLD` thì `VALIDATION_ERROR`; chưa giữ tiền hoặc đã kết thúc theo hướng kia thì `INVALID_STATE_TRANSITION`.
+4. Đọc lệnh đã ghi cùng `referenceId` và cùng loại.
+   - Trùng cả nội dung: trả lại kết quả cũ, không ghi gì.
+   - Khác nội dung: `IDEMPOTENCY_KEY_REUSED`. Khác mỗi `description` thì vẫn là cùng lệnh.
 5. Kiểm ví bị khóa (`WALLET_LOCKED`) và số dư (`INSUFFICIENT_FUNDS`).
 6. Ghi giao dịch, bút toán, và số dư mới.
 

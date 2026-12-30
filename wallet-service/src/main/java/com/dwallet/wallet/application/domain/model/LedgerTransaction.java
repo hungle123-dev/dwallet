@@ -21,21 +21,25 @@ public class LedgerTransaction {
 
     long amount;
 
+    long fee;
+
     String description;
 
     Instant createdAt;
 
     List<LedgerEntry> entries;
 
-    public boolean matches(long amount, UUID debitedAccountId, UUID creditedAccountId) {
-        return this.amount == amount
-                && hasEntry(Direction.DEBIT, debitedAccountId)
-                && hasEntry(Direction.CREDIT, creditedAccountId);
+    public boolean matches(Posting posting, List<PostingLine> lines) {
+        return amount == posting.amount()
+                && fee == posting.fee()
+                && entries.size() == lines.size()
+                && lines.stream().allMatch(this::hasEntry);
     }
 
-    private boolean hasEntry(Direction direction, UUID accountId) {
-        return entries.stream()
-                .anyMatch(entry -> entry.getDirection() == direction && entry.getAccountId().equals(accountId));
+    private boolean hasEntry(PostingLine line) {
+        return entries.stream().anyMatch(entry -> entry.getDirection() == line.direction()
+                && entry.getAccountId().equals(line.account().getId())
+                && entry.getAmount() == line.amount());
     }
 
 }
