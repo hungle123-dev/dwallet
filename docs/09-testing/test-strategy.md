@@ -45,7 +45,7 @@ flowchart TB
 | TC-LED-03 | Debit vượt số dư ví user | `INSUFFICIENT_FUNDS`, số dư không đổi |
 | TC-LED-04 | Gửi cùng `(referenceId, postingType)` 2 lần | Lần 2 trả kết quả cũ, chỉ có 1 ledger tx |
 | TC-LED-05 | 2 request trùng chạy **song song** | Chỉ 1 ledger tx, cả 2 nhận cùng kết quả |
-| TC-LED-06 | Ví khóa: chuyển đi, nhận chuyển khoản (bắt đầu rút: M4) | `WALLET_LOCKED`, số dư không đổi |
+| TC-LED-06 | Ví khóa: chuyển đi, nhận chuyển khoản, bắt đầu rút | `WALLET_LOCKED`, số dư không đổi |
 | TC-LED-07 | `UPDATE ledger_entries` trực tiếp | DB raise exception (trigger) |
 | TC-LED-08 | Reversal | Số dư hai bên về như trước, `reversal_of` được set |
 | TC-LED-09 | Ví khóa nhận khoản hệ thống buộc phải ghi: hoàn tiền rút (`WITHDRAW_RELEASE`), tiền nạp đã thu (Integration test) | Ghi thành công (BR-08, BR-10) |

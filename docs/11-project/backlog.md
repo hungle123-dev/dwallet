@@ -7,7 +7,7 @@
 
 Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mục tiêu và điều kiện hoàn thành của từng milestone nằm ở [Roadmap](roadmap.md). Xong việc nào thì đánh dấu việc đó trong cùng Pull Request.
 
-**Việc tiếp theo:** M4, sổ cái cho rút tiền: giữ tiền, hoàn tiền, quyết toán.
+**Việc tiếp theo:** M4, KYC giả lập.
 
 ---
 
@@ -61,7 +61,7 @@ Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mụ
 ## M4: Nạp, rút và đối soát
 
 - [x] Sổ cái: ghi `TOPUP_CREDIT`
-- [ ] Sổ cái: giữ tiền, hoàn tiền, quyết toán lần rút và phí
+- [x] Sổ cái: giữ tiền, hoàn tiền, quyết toán lần rút và phí
 - [ ] payment-simulator
 - [ ] payment-service: tạo phiên thanh toán, nhận webhook có chữ ký (FR-TOP-02)
 - [ ] Luồng nạp tiền, gồm cả hết hạn và thanh toán đến muộn (FR-TOP-01, FR-TOP-03, FR-TOP-04)

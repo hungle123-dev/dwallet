@@ -124,6 +124,50 @@ class PostingControllerIT extends AbstractIT {
     }
 
     @Test
+    void shouldHoldWithdrawalWithFee() {
+        //given wallet
+        var wallet = walletWithBalance(500_000);
+
+        //when withdrawal starts, then amount and fee are held
+        sendPosting(withdrawalRequest(wallet, "WITHDRAW_HOLD", 3_300))
+                .then()
+                .statusCode(201)
+                .body("postingType", equalTo("WITHDRAW_HOLD"))
+                .body("amount.amount", equalTo(100_000))
+                .body("fee.amount", equalTo(3_300))
+                .body("entries[0].direction", equalTo("DEBIT"))
+                .body("entries[0].amount.amount", equalTo(103_300))
+                .body("entries[0].balanceAfter", equalTo(396_700));
+        assertEquals(396_700, balanceOf(wallet));
+    }
+
+    @Test
+    void shouldRejectNegativeFee() {
+        //given wallet
+        var wallet = walletWithBalance(500_000);
+
+        //when fee is negative, then withdrawal is rejected
+        sendPosting(withdrawalRequest(wallet, "WITHDRAW_HOLD", -1))
+                .then()
+                .statusCode(400)
+                .body("code", equalTo("VALIDATION_ERROR"));
+        assertEquals(500_000, balanceOf(wallet));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"WITHDRAW_RELEASE", "WITHDRAW_SETTLE"})
+    void shouldNotEndWithdrawalOverRest(String postingType) {
+        //given wallet
+        var wallet = walletWithBalance(500_000);
+
+        //when withdrawal is ended over rest, then it is rejected
+        sendPosting(withdrawalRequest(wallet, postingType, 3_300))
+                .then()
+                .statusCode(400)
+                .body("code", equalTo("VALIDATION_ERROR"));
+    }
+
+    @Test
     void shouldNotAcceptPostingFromUser() {
         //given two users
         var sender = walletWithBalance(5_000);
@@ -197,6 +241,18 @@ class PostingControllerIT extends AbstractIT {
                   "description": "%s"
                 }
                 """.formatted(referenceId, wallet.getOwnerId(), description);
+    }
+
+    private String withdrawalRequest(Account wallet, String postingType, long fee) {
+        return """
+                {
+                  "referenceId": "%s",
+                  "postingType": "%s",
+                  "ownerId": "%s",
+                  "amount": { "amount": 100000, "currency": "VND" },
+                  "fee": { "amount": %d, "currency": "VND" }
+                }
+                """.formatted(UUID.randomUUID(), postingType, wallet.getOwnerId(), fee);
     }
 
     private String transferRequest(UUID referenceId, Account sender, Account receiver, String amount) {

@@ -17,9 +17,4 @@ public record Transfer(UUID referenceId, UUID senderId, UUID receiverId, long am
         }
     }
 
-    @Override
-    public PostingType type() {
-        return PostingType.TRANSFER;
-    }
-
 }

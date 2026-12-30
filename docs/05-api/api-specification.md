@@ -286,7 +286,7 @@ Mới nhất trước. `nextCursor` là `null` ở trang cuối. Chưa có ví t
 
 Caller gửi **lệnh nghiệp vụ**, không gửi bút toán. wallet-service tự suy ra tài khoản nào bị trừ, tài khoản nào được cộng theo [SDD §3.2](../03-design/service-design.md#32-luật-ghi-sổ). Nếu caller được gửi thẳng bút toán, một bug hay một service bị chiếm quyền có thể gửi "trừ tài khoản hệ thống, cộng ví tôi", tức là tự in tiền.
 
-> Hiện mới có `POST` với `TRANSFER` và `TOPUP_CREDIT`, chưa có `fee`. Các loại lệnh khác và `fee` là thiết kế, làm cùng luồng rút tiền.
+> REST nhận `TRANSFER`, `TOPUP_CREDIT` và `WITHDRAW_HOLD`. `WITHDRAW_RELEASE` và `WITHDRAW_SETTLE` chỉ đi qua Kafka, làm cùng luồng rút tiền. `REVERSAL` là thiết kế, làm cùng chức năng đảo giao dịch.
 
 ```json
 {
@@ -304,7 +304,7 @@ Caller gửi **lệnh nghiệp vụ**, không gửi bút toán. wallet-service t
 | `referenceId` | Id giao dịch bên transaction-service. Cùng `(referenceId, postingType)` chỉ được ghi một lần |
 | `ownerId` | User của lệnh: người gửi (`TRANSFER`), người được cộng tiền nạp (`TOPUP_CREDIT`), người rút (`WITHDRAW_HOLD` bị giữ tiền, `WITHDRAW_RELEASE` được trả lại, `WITHDRAW_SETTLE` là chủ lần giữ tiền được kết thúc) |
 | `counterpartyOwnerId` | Bắt buộc với `TRANSFER`, cấm với các loại khác. Khác `ownerId` (BR-06) |
-| `fee` | Không bắt buộc, không gửi nghĩa là 0. Chỉ `WITHDRAW_*` được có phí khác 0. `WITHDRAW_RELEASE`/`WITHDRAW_SETTLE` phải gửi đúng `amount` và `fee` như lúc `WITHDRAW_HOLD` |
+| `fee` | Cùng kiểu với `amount`. Không bắt buộc, không gửi nghĩa là 0. Chỉ `WITHDRAW_*` được có phí khác 0. `WITHDRAW_RELEASE`/`WITHDRAW_SETTLE` phải gửi đúng `amount` và `fee` như lúc `WITHDRAW_HOLD` |
 | `postingType` | `TRANSFER`, `TOPUP_CREDIT`, `WITHDRAW_HOLD`, `WITHDRAW_RELEASE`, `WITHDRAW_SETTLE`. `REVERSAL` dùng cho admin đảo giao dịch, kèm `reversalOf` |
 | `amount.amount` | Số nguyên từ 1 tới 1.000.000.000.000.000 |
 | `description` | Tối đa 255 ký tự, không chứa ký tự NUL |
@@ -317,6 +317,7 @@ Caller gửi **lệnh nghiệp vụ**, không gửi bút toán. wallet-service t
     "referenceId": "0193f2a4-8d00-7f11-a1b2-c3d4e5f60718",
     "postingType": "TRANSFER",
     "amount": { "amount": 150000, "currency": "VND" },
+    "fee": { "amount": 0, "currency": "VND" },
     "createdAt": "2026-12-23T08:30:00.123456Z",
     "entries": [
       { "lineNo": 1, "accountId": "<ví người gửi>", "direction": "DEBIT", "amount": { "amount": 150000, "currency": "VND" }, "balanceAfter": 350000 },

@@ -182,8 +182,9 @@ components:
           enum:
             - TRANSFER
             - TOPUP_CREDIT
+            - WITHDRAW_HOLD
         ownerId:
-          description: Sender of a TRANSFER, receiver of a TOPUP_CREDIT
+          description: Sender of a TRANSFER, receiver of a TOPUP_CREDIT, user whose money is held by a WITHDRAW_HOLD
           type: string
           format: uuid
         counterpartyOwnerId:
@@ -192,6 +193,11 @@ components:
           format: uuid
         amount:
           $ref: '#/components/schemas/moneyDTO'
+        fee:
+          # allOf because OpenAPI 3.0 ignores a description next to $ref
+          description: Held together with the amount. Missing means 0, other values are only allowed for WITHDRAW_HOLD
+          allOf:
+            - $ref: '#/components/schemas/moneyDTO'
         description:
           type: string
           maxLength: 255
@@ -204,6 +210,7 @@ components:
         - referenceId
         - postingType
         - amount
+        - fee
         - createdAt
         - entries
       properties:
@@ -216,6 +223,8 @@ components:
         postingType:
           type: string
         amount:
+          $ref: '#/components/schemas/moneyDTO'
+        fee:
           $ref: '#/components/schemas/moneyDTO'
         createdAt:
           type: string

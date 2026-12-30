@@ -105,7 +105,7 @@ Các trường mang cùng nghĩa với lệnh REST ([API §4.5](../05-api/api-sp
 | Command | `code` có thể có |
 |---|---|
 | `CreditWallet` | `VALIDATION_ERROR`, `IDEMPOTENCY_KEY_REUSED`. `WALLET_NOT_FOUND` là tạm thời (ví đang được tạo): consumer gửi lại theo retry topic thay vì phát `Rejected`, vì tiền nạp đã thu (BR-10) |
-| `SettleWithdrawal`, `ReleaseFunds` | `INVALID_STATE_TRANSITION` (chưa giữ tiền, hoặc đã kết thúc theo hướng kia), `VALIDATION_ERROR` (khác ví, số tiền hoặc phí của HOLD), `IDEMPOTENCY_KEY_REUSED` |
+| `SettleWithdrawal`, `ReleaseFunds` | `INVALID_STATE_TRANSITION` (chưa giữ tiền, hoặc đã kết thúc theo hướng kia), `VALIDATION_ERROR` (khác ví, số tiền hoặc phí của HOLD), `WALLET_NOT_FOUND` (đã giữ tiền thì chắc chắn có ví, nên đây là lệnh sai, không gửi lại) |
 
 `SettleWithdrawal` và `ReleaseFunds` phải mang đúng `amount` và `fee` như lúc giữ tiền (`WITHDRAW_HOLD`): wallet-service đối chiếu với bản HOLD và từ chối nếu lệch hoặc nếu lần rút đã kết thúc (SDD §3.2, INV-8).
 

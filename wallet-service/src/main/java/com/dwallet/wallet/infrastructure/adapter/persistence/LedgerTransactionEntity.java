@@ -45,6 +45,8 @@ public class LedgerTransactionEntity {
 
     private long amount;
 
+    private long fee;
+
     private String description;
 
     private Instant createdAt;

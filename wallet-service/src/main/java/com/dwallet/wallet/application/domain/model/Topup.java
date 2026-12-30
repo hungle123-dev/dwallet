@@ -12,9 +12,4 @@ public record Topup(UUID referenceId, UUID ownerId, long amount, String descript
         }
     }
 
-    @Override
-    public PostingType type() {
-        return PostingType.TOPUP_CREDIT;
-    }
-
 }
