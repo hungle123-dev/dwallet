@@ -15,7 +15,7 @@ public class KafkaTopicConfig {
 
     @Bean
     public NewTopic userEventsDeadLetter() {
-        return TopicBuilder.name(UserEventConsumer.TOPIC + InboxConfig.DEAD_LETTER_SUFFIX)
+        return TopicBuilder.name(InboxConfig.deadLetterTopic(UserEventConsumer.TOPIC, "wallet-service"))
                 .partitions(1)
                 .replicas(1)
                 .config(TopicConfig.RETENTION_MS_CONFIG, String.valueOf(Duration.ofDays(30).toMillis()))

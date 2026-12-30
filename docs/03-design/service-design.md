@@ -309,7 +309,7 @@ Chạy cùng transaction với lúc tạo giao dịch: vượt hạn mức thì 
 |---|---|
 | Onboarding | `POST /api/v1/users/me/onboarding` tạo hồ sơ từ thông tin trong token (`sub`, `email`, `phone_number`), rồi phát `UserRegistered`. Gọi lại không tạo thêm. |
 | PIN | Chỉ lưu mã băm chậm (BCrypt). Đếm số lần sai và khóa 30 phút sau 5 lần (BR-07). Bộ đếm được cập nhật khi đang khóa dòng, và lần nhập sai vẫn được lưu dù request trả lỗi. |
-| KYC (giả lập) | Nộp hồ sơ → `PENDING`. Sau 10 giây chuyển `VERIFIED` (CCCD 12 số) hoặc `REJECTED`, rồi phát `KycStatusChanged`. Số CCCD được mã hóa, kèm một mã băm để tra trùng. |
+| KYC (giả lập) | Nộp họ tên, số CCCD và một chuỗi thay cho dữ liệu khuôn mặt → `PENDING`. Job duyệt sau 10 giây: `VERIFIED` nếu số CCCD đủ 12 chữ số và chưa xác minh cho ai khác, còn lại `REJECTED` (được nộp lại), rồi phát `KycStatusChanged`. Tên trên hồ sơ KYC thành tên của người dùng và không đổi được nữa, để người đã xác minh không đổi tên giả làm người khác. Số CCCD được mã hóa, kèm một mã băm để tra trùng; chuỗi khuôn mặt chỉ lưu mã băm. |
 | Tra cứu SĐT | `GET /api/v1/users/lookup?phone=` trả tên đã che. Giới hạn 10 lần/phút/user (M5). |
 
 ---
@@ -336,10 +336,11 @@ payment-service cần bốn thao tác từ cổng thanh toán: tạo phiên than
 ---
 
 ## 7. notification-service
-- Consume `TransactionCompleted` (email cho cả hai bên), `TransactionFailed` (chỉ người gửi). `KycStatusChanged` làm ở M4.
-- Template bằng Thymeleaf: `transfer-sent.html`, `transfer-received.html`, `transfer-failed.html`.
+- Consume `TransactionCompleted` (email cho cả hai bên), `TransactionFailed` (chỉ người gửi) và `KycStatusChanged` (người nộp hồ sơ).
+- Template bằng Thymeleaf: `transfer-sent.html`, `transfer-received.html`, `transfer-failed.html`, `kyc-verified.html`, `kyc-rejected.html`.
 - Chống gửi trùng: khóa chính `notifications(event_id, recipient, template)`. Dòng đã `SENT` thì bỏ qua; người gửi lỗi được gửi lại, người đã nhận thì không. Dòng bị khóa trong lúc gửi, nên hai instance không gửi cùng một email. Chỉ gửi trùng khi máy chủ email đã nhận mà service không kịp biết (chờ quá 20 giây) hoặc không kịp ghi `SENT` (service hay database chết); SMTP không cho tránh.
 - Lỗi thì gửi lại qua retry topic sau 1, 5 và 25 phút, cuối cùng vào DLT và ghi `FAILED`. Database chết đúng lúc đó thì không ghi được `FAILED`, nên muốn biết còn sót gì thì xem DLT. Gửi lại message từ DLT thì chỉ những email chưa gửi được mới được gửi.
+- Email gửi lại có thể tới sau email mới hơn, ví dụ "bị từ chối" tới sau "đã xác minh". Vì vậy email KYC ghi giờ xét hồ sơ.
 - Thông tin email người nhận: lấy từ payload event (đã có `email`) để tránh gọi đồng bộ sang user-service.
 
 ---

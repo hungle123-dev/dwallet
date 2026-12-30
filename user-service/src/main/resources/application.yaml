@@ -15,6 +15,11 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+  task:
+    scheduling:
+      pool:
+        # Mặc định chỉ có 1 thread: gửi event đang chờ Kafka thì job duyệt KYC phải đứng theo.
+        size: 2
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
     producer:
@@ -26,6 +31,12 @@ spring:
         "[delivery.timeout.ms]": 5000
 server:
   port: 8081
+dwallet:
+  kyc:
+    # Mã hóa số CCCD: 32 byte viết dạng hex. Đổi khóa thì không đọc lại được dữ liệu cũ, hồ sơ đang chờ sẽ chờ mãi.
+    encryption-key: ${KYC_ENCRYPTION_KEY}
+    # Băm số CCCD để tra trùng. Đổi khóa thì không phát hiện được số trùng với hồ sơ cũ.
+    hash-key: ${KYC_HASH_KEY}
 springdoc:
   paths-to-exclude: /internal/**
 management:

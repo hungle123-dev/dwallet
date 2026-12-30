@@ -1,6 +1,8 @@
 package com.dwallet.user.infrastructure.adapter.web;
 
 import com.dwallet.user.api.UsersApi;
+import com.dwallet.user.api.model.KycRequestDTO;
+import com.dwallet.user.api.model.KycResponseDTO;
 import com.dwallet.user.api.model.PinChangeDTO;
 import com.dwallet.user.api.model.RecipientDTO;
 import com.dwallet.user.api.model.ProfileUpdateDTO;
@@ -22,6 +24,8 @@ public class UserController implements UsersApi {
 
     private final PinWebAdapter pinAdapter;
 
+    private final KycWebAdapter kycAdapter;
+
     @Override
     public ResponseEntity<UserDTO> getMyProfile() {
         return ResponseEntity.ok(adapter.getMyProfile());
@@ -36,6 +40,11 @@ public class UserController implements UsersApi {
     public ResponseEntity<Void> changeMyPin(PinChangeDTO request) {
         pinAdapter.changeMyPin(request);
         return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    public ResponseEntity<KycResponseDTO> submitMyKyc(KycRequestDTO request) {
+        return ResponseEntity.accepted().body(kycAdapter.submitMyKyc(request));
     }
 
     @Override

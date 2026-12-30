@@ -48,9 +48,11 @@
 | GET | `/api/v1/wallets/me` | Số dư và trạng thái ví | USER | FR-WAL-01 |
 | GET | `/api/v1/wallets/me/statement?from=&to=&limit=&cursor=` | Sao kê | USER | FR-WAL-02 |
 
-`PATCH /api/v1/users/me` nhận `fullName` (không trống, tối đa 100 ký tự) và `dateOfBirth` (`YYYY-MM-DD`, trong quá khứ, từ năm 1900). Trường không gửi được giữ nguyên. Gửi trường khác, kể cả `email` hay `phoneNumber`, trả `400`.
+`PATCH /api/v1/users/me` nhận `fullName` (không trống, tối đa 100 ký tự) và `dateOfBirth` (`YYYY-MM-DD`, trong quá khứ, từ năm 1900). Trường không gửi được giữ nguyên. Đã KYC thì gửi `fullName` trả `422 NAME_VERIFIED`. Gửi trường khác, kể cả `email` hay `phoneNumber`, trả `400`.
 
 `PUT /api/v1/users/me/pin` nhận `pin` (6 chữ số) và `currentPin`, bắt buộc nếu đã có PIN; trả `204`. `POST /internal/users/{id}/pin/verify` nhận `pin`, trả `{ id, maskedName, email, kycStatus }`. Mỗi lần sai đều bị đếm, nên không tự gửi lại.
+
+`POST /api/v1/users/me/kyc` nhận `fullName`, `idNumber` (tối đa 20 ký tự) và `faceSample` (chuỗi bất kỳ thay cho dữ liệu khuôn mặt, tối đa 1000 ký tự); trả `202` với `{ kycStatus }`. Số CCCD sai định dạng vẫn được nhận, rồi bị từ chối khi duyệt. Đang chờ duyệt hoặc đã duyệt thì `409 INVALID_STATE_TRANSITION`. Kết quả gửi qua email và nằm ở `kycStatus` của `GET /api/v1/users/me`.
 
 `GET /api/v1/users/lookup?phone=` (dấu `+` viết là `%2B`) trả `{ maskedName }`, không có ai thì `404`. `GET /internal/users?phone=` trả `{ id, maskedName, email, kycStatus }`. Tên đã che giữ từ đầu và từ cuối, che các từ giữa: `Nguyễn V*** A`; tên chỉ có hai từ thì che từ sau.
 
@@ -154,10 +156,11 @@ Hiện các service chưa trả `type`, `traceId` và `errors`.
 | `INVALID_PIN` | 422 | Sai PIN. Response có thêm `remainingAttempts` |
 | `PIN_LOCKED` | 423 | PIN đang bị khóa. Response có thêm `lockedUntil` |
 | `WEAK_PIN` | 422 | PIN quá dễ đoán: lặp số, tuần tự (`123456`) hoặc nằm trong danh sách PIN phổ biến |
+| `NAME_VERIFIED` | 422 | Tên đã được xác minh qua KYC, không đổi được nữa |
 | `NOT_ONBOARDED` | 404 | Đã đăng nhập nhưng chưa tạo hồ sơ. Client gọi `POST /api/v1/users/me/onboarding` trước |
 | `PHONE_NUMBER_TAKEN` | 409 | SĐT đã được tài khoản khác đăng ký |
 | `EMAIL_TAKEN` | 409 | Email đã được tài khoản khác đăng ký |
-| `INVALID_STATE_TRANSITION` | 409 | Ví dụ đảo giao dịch không ở trạng thái `COMPLETED`; hoàn tiền hoặc quyết toán một lệnh rút chưa được giữ tiền, hoặc đã kết thúc theo hướng kia |
+| `INVALID_STATE_TRANSITION` | 409 | Ví dụ nộp KYC khi đang chờ duyệt hoặc đã duyệt; đảo giao dịch không ở trạng thái `COMPLETED`; hoàn tiền hoặc quyết toán một lệnh rút chưa được giữ tiền, hoặc đã kết thúc theo hướng kia |
 | `REVERSAL_WINDOW_EXPIRED` | 422 | Quá 30 ngày (BR-12) |
 | `DEPENDENCY_UNAVAILABLE` | 503 | Database hoặc service phụ thuộc không sẵn sàng, hoặc ví đang bị lệnh khác khóa quá lâu. Gửi lại đúng request đó |
 | `RESOURCE_NOT_FOUND` | 404 | Không có endpoint / tài nguyên, hoặc tài nguyên không thuộc về user |

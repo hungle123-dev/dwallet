@@ -164,7 +164,7 @@ class UserEventConsumerIT extends AbstractIT {
     private void awaitDeadLetter(UUID key) {
         var config = Map.<String, Object>of(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers());
         try (var consumer = new KafkaConsumer<>(config, new StringDeserializer(), new StringDeserializer())) {
-            var partitions = List.of(new TopicPartition(UserEventConsumer.TOPIC + ".dlt", 0));
+            var partitions = List.of(new TopicPartition(UserEventConsumer.TOPIC + ".wallet-service.dlt", 0));
             consumer.assign(partitions);
             consumer.seekToBeginning(partitions);
             await().pollInSameThread().atMost(TIMEOUT).until(() -> consumer.poll(Duration.ofMillis(500))

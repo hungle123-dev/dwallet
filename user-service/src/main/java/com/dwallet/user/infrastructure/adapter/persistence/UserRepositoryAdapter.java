@@ -1,5 +1,6 @@
 package com.dwallet.user.infrastructure.adapter.persistence;
 
+import com.dwallet.user.application.domain.model.KycStatus;
 import com.dwallet.user.application.domain.model.NewUser;
 import com.dwallet.user.application.domain.model.ProfileUpdate;
 import com.dwallet.user.application.domain.model.User;
@@ -45,6 +46,21 @@ public class UserRepositoryAdapter implements UserRepositoryPort {
     @Override
     public void update(ProfileUpdate update) {
         repository.updateProfile(update.userId(), update.fullName(), update.dateOfBirth());
+    }
+
+    @Override
+    public Optional<User> lock(UUID id) {
+        return repository.lock(id).map(this::toDomainObject);
+    }
+
+    @Override
+    public void changeKycStatus(UUID id, KycStatus status) {
+        repository.updateKyc(id, status.name(), null);
+    }
+
+    @Override
+    public void verify(UUID id, String fullName) {
+        repository.updateKyc(id, KycStatus.VERIFIED.name(), fullName);
     }
 
     private User toDomainObject(UserEntity entity) {

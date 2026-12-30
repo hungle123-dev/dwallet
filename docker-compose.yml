@@ -112,6 +112,8 @@ services:
       USER_DB_URL: jdbc:postgresql://postgres:5432/user_db
       USER_DB_USER: user_db
       USER_DB_PASSWORD: ${USER_DB_PASSWORD:?}
+      KYC_ENCRYPTION_KEY: ${KYC_ENCRYPTION_KEY:?run scripts/init-env.sh}
+      KYC_HASH_KEY: ${KYC_HASH_KEY:?run scripts/init-env.sh}
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
     depends_on:
       kafka:

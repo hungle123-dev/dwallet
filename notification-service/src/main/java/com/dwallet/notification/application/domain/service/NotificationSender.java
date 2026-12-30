@@ -1,7 +1,7 @@
 package com.dwallet.notification.application.domain.service;
 
+import com.dwallet.notification.application.domain.model.EmailContent;
 import com.dwallet.notification.application.domain.model.Notification;
-import com.dwallet.notification.application.domain.model.Transfer;
 import com.dwallet.notification.application.exception.EmailNotSentException;
 import com.dwallet.notification.application.port.EmailPort;
 import com.dwallet.notification.application.port.NotificationRepositoryPort;
@@ -27,9 +27,9 @@ public class NotificationSender {
      * (service hay database chết); SMTP không cho tránh.
      */
     @Transactional(noRollbackFor = EmailNotSentException.class)
-    public void send(Notification notification, Transfer transfer) {
+    public void send(Notification notification, EmailContent content) {
         if (repositoryPort.startAttempt(notification)) {
-            emailPort.send(notification, transfer);
+            emailPort.send(notification, content);
             repositoryPort.markSent(notification, clock.instant());
         }
     }

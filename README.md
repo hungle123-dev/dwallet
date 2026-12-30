@@ -4,7 +4,7 @@ Ví điện tử VND xây bằng microservices: mở ví, nạp tiền, chuyển
 
 > Dự án học tập. Không xử lý tiền thật; cổng thanh toán và KYC đều là giả lập.
 
-**Trạng thái:** đã chuyển được tiền giữa hai người dùng: onboarding, mở ví tự động, PIN, chuyển tiền, email thông báo, sao kê và lịch sử giao dịch. Chưa có nạp, rút và KYC ([backlog](docs/11-project/backlog.md)).
+**Trạng thái:** đã chuyển được tiền giữa hai người dùng: onboarding, mở ví tự động, PIN, chuyển tiền, email thông báo, sao kê và lịch sử giao dịch. Đã có KYC giả lập. Chưa có nạp và rút ([backlog](docs/11-project/backlog.md)).
 
 ## Kiến trúc
 
@@ -47,7 +47,7 @@ Cần JDK 25 và Docker đang chạy (test dùng PostgreSQL thật trong contain
 ## Chạy cả hệ thống
 
 ```bash
-scripts/init-env.sh                                  # tạo .env với mật khẩu ngẫu nhiên, sửa cổng trong đó nếu bị trùng
+scripts/init-env.sh                                  # tạo .env với mật khẩu ngẫu nhiên, hoặc thêm biến còn thiếu; sửa cổng trong đó nếu bị trùng
 ./mvnw package -DskipTests
 docker compose --profile apps up -d --build --wait
 scripts/smoke-test.sh                                # kiểm mọi thứ đã chạy đúng
@@ -55,7 +55,7 @@ scripts/smoke-test.sh                                # kiểm mọi thứ đã c
 
 Xem email mà hệ thống gửi ở `http://localhost:8025`. Mailpit chỉ giữ lại để xem, không gửi đi đâu.
 
-Smoke test chuyển 150.000 đ từ `alice` sang `bob` và đặt PIN của `alice` là `281947`. Muốn thêm tiền vào ví: `scripts/topup.sh alice 500000`.
+Smoke test xác minh KYC cho `alice`, chuyển 150.000 đ từ `alice` sang `bob` và đặt PIN của `alice` là `281947`. Muốn thêm tiền vào ví: `scripts/topup.sh alice 500000`.
 
 Gọi thử bằng token của user mẫu (`alice`, `bob`), đổi `8080` nếu đã sửa `GATEWAY_PORT`:
 

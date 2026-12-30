@@ -41,8 +41,8 @@
 |---|---|
 | `common.yaml` trong module `common` | Cấu hình giống nhau ở mọi service: kiểm token, đọc JSON |
 | `application.yaml` của từng service | Cấu hình riêng của service đó |
-| Biến môi trường | Giá trị khác nhau theo môi trường, ví dụ: `WALLET_DB_URL`, `WALLET_DB_USER`, `WALLET_DB_PASSWORD`, `KEYCLOAK_ISSUER_URI`, `KEYCLOAK_JWKS_URI`, `KAFKA_BOOTSTRAP_SERVERS`, `USER_SERVICE_URL`, `WALLET_SERVICE_URL`, `TRANSACTION_SERVICE_URL`, `TRANSACTION_DB_URL`, `KEYCLOAK_TOKEN_URI`, `TRANSACTION_SERVICE_CLIENT_SECRET`, `USER_DB_URL`, `USER_DB_USER`, `USER_DB_PASSWORD`, `TRANSACTION_DB_USER`, `TRANSACTION_DB_PASSWORD`, `NOTIFICATION_DB_URL`, `NOTIFICATION_DB_USER`, `NOTIFICATION_DB_PASSWORD`, `SMTP_HOST`, `SMTP_PORT`, `SERVER_PORT`; từ M4 thêm `WEBHOOK_SECRET`, `KYC_ENCRYPTION_KEY`, `BANK_ACCOUNT_ENCRYPTION_KEY`. Thiếu biến bắt buộc thì service dừng ngay lúc khởi động |
-| `.env` (gitignored) | Secret cho Docker Compose. Mẫu ở `.env.example` |
+| Biến môi trường | Giá trị khác nhau theo môi trường, ví dụ: `WALLET_DB_URL`, `WALLET_DB_USER`, `WALLET_DB_PASSWORD`, `KEYCLOAK_ISSUER_URI`, `KEYCLOAK_JWKS_URI`, `KAFKA_BOOTSTRAP_SERVERS`, `USER_SERVICE_URL`, `WALLET_SERVICE_URL`, `TRANSACTION_SERVICE_URL`, `TRANSACTION_DB_URL`, `KEYCLOAK_TOKEN_URI`, `TRANSACTION_SERVICE_CLIENT_SECRET`, `USER_DB_URL`, `USER_DB_USER`, `USER_DB_PASSWORD`, `TRANSACTION_DB_USER`, `TRANSACTION_DB_PASSWORD`, `NOTIFICATION_DB_URL`, `NOTIFICATION_DB_USER`, `NOTIFICATION_DB_PASSWORD`, `SMTP_HOST`, `SMTP_PORT`, `SERVER_PORT`, `KYC_ENCRYPTION_KEY`, `KYC_HASH_KEY`; sẽ thêm `WEBHOOK_SECRET`, `BANK_ACCOUNT_ENCRYPTION_KEY`. Thiếu biến bắt buộc thì service dừng ngay lúc khởi động |
+| `.env` (gitignored) | Secret cho Docker Compose. Mẫu ở `.env.example`. Bản mới cần thêm secret thì chạy lại `scripts/init-env.sh`, giá trị cũ giữ nguyên |
 
 Hạn mức khai trong `application.yaml` của transaction-service:
 
@@ -149,7 +149,7 @@ flowchart LR
 ### RB-03: KafkaDltNotEmpty
 1. Dùng `kafka-console-consumer.sh` xem message trong DLT, offset và header `kafka_dlt-exception-message` (DLT của notification-service: `kafka_exception-message`).
 2. Phân loại: bug code (sửa và deploy) hay dữ liệu xấu (ghi nhận, bỏ qua có lý do).
-3. Sửa xong thì gửi lại: `scripts/replay-dlt.sh <dlt-topic> <target-topic> [offset cần bỏ qua]...`. Script gửi mọi message vào DLT kể từ lần chạy trước, trừ các offset bỏ qua. Gửi thừa cũng an toàn vì consumer idempotent.
+3. Sửa xong thì gửi lại: `scripts/replay-dlt.sh <dlt-topic> <target-topic> [offset cần bỏ qua]...`. Script gửi mọi message vào DLT kể từ lần chạy trước, trừ các offset bỏ qua. Gửi thừa cũng an toàn vì consumer idempotent. Bản cũ dùng DLT chung tên `<topic>.dlt`; message còn trong đó vẫn gửi lại được bằng script này.
 
 ### RB-04: OutboxLagHigh
 1. Kiểm tra Kafka broker có sống không (`docker compose ps kafka`).
