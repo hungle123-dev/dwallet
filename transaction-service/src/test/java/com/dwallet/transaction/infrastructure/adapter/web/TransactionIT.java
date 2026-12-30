@@ -143,7 +143,7 @@ class TransactionIT extends AbstractIT {
     }
 
     private String user(UUID id, String name) {
-        return "{\"id\":\"%s\",\"maskedName\":\"%s\",\"kycStatus\":\"NONE\"}".formatted(id, name);
+        return "{\"id\":\"%s\",\"maskedName\":\"%s\",\"kycStatus\":\"VERIFIED\"}".formatted(id, name);
     }
 
 }

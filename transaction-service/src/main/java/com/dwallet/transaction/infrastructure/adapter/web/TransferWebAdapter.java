@@ -33,6 +33,7 @@ public class TransferWebAdapter {
                 .currency(Currency.valueOf(request.getAmount().getCurrency().getValue()))
                 .description(request.getDescription())
                 .pin(request.getPin())
+                .faceCheckToken(request.getFaceCheckToken())
                 .build());
         //gửi lại một giao dịch đã thất bại cũng nhận đúng lỗi đó
         if (transaction.getStatus() == TransactionStatus.FAILED) {

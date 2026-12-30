@@ -206,7 +206,7 @@ class RecoveryIT extends AbstractIT {
     }
 
     private String user(UUID id) {
-        return "{\"id\":\"%s\",\"maskedName\":\"Bob T***\",\"kycStatus\":\"NONE\"}".formatted(id);
+        return "{\"id\":\"%s\",\"maskedName\":\"Bob T***\",\"kycStatus\":\"VERIFIED\"}".formatted(id);
     }
 
     private void makeOld(String transactionId, String column, String age) {

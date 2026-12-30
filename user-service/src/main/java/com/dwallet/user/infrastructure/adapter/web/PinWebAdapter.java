@@ -2,6 +2,7 @@ package com.dwallet.user.infrastructure.adapter.web;
 
 import com.dwallet.common.security.CurrentUser;
 import com.dwallet.user.api.model.PinChangeDTO;
+import com.dwallet.user.api.model.PinVerificationDTO;
 import com.dwallet.user.api.model.UserSummaryDTO;
 import com.dwallet.user.application.port.PinWebPort;
 import lombok.AllArgsConstructor;
@@ -21,8 +22,8 @@ public class PinWebAdapter {
         port.changePin(currentUser.id(), request.getPin(), request.getCurrentPin());
     }
 
-    public UserSummaryDTO verifyPin(UUID userId, String pin) {
-        return UserSummaryMapper.toDTO(port.verifyPin(userId, pin));
+    public UserSummaryDTO verifyPin(UUID userId, PinVerificationDTO request) {
+        return UserSummaryMapper.toDTO(port.verifyPin(userId, request.getPin(), request.getFaceCheckToken()));
     }
 
 }

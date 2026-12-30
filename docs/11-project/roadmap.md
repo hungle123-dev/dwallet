@@ -52,7 +52,7 @@ gantt
 | M3 | FR-TRF-05 |
 | M4 | FR-USR-04; FR-WAL-03; FR-TOP-01..04; FR-WDR-01..04; FR-ADM-01..03; FR-REC-01..03 |
 
-M4 còn thêm ba luật theo quy định về ví điện tử ([SRS §4](../01-requirements/SRS.md#khác-với-quy-định-ví-điện-tử-việt-nam)); khi bắt đầu M4 sẽ sửa BR-03, BR-04 và thêm yêu cầu, test case tương ứng. M5 và M6 không thêm chức năng. M7 làm sau cùng, yêu cầu chi tiết cũng thêm vào SRS khi bắt đầu.
+M4 còn thêm ba luật theo quy định về ví điện tử ([SRS §4](../01-requirements/SRS.md#khác-với-quy-định-ví-điện-tử-việt-nam)): BR-04, BR-13 và BR-14. M5 và M6 không thêm chức năng. M7 làm sau cùng, yêu cầu chi tiết cũng thêm vào SRS khi bắt đầu.
 
 ---
 

@@ -7,4 +7,8 @@ import java.util.UUID;
  */
 public record Party(UUID id, String maskedName, String email, String kycStatus) {
 
+    public boolean isVerified() {
+        return "VERIFIED".equals(kycStatus);
+    }
+
 }

@@ -31,7 +31,7 @@ class TransactionRecorderTest {
     private final Clock clock = Clock.fixed(Instant.parse("2026-03-02T03:00:00Z"), ZoneOffset.UTC);
 
     private final TransactionRecorder recorder = new TransactionRecorder(repository, limitUsage, events,
-            new LimitPolicy(new LimitPolicy.Limit(1, 1), new LimitPolicy.Limit(1, 1)), clock);
+            new LimitPolicy(1, 1, 1, 1, 1), clock);
 
     @Test
     void shouldReleaseLimitOnceOnTheDayItWasReserved() {

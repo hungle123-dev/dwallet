@@ -12,7 +12,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
 import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -58,12 +57,17 @@ public class UserServiceClient implements UserServicePort {
                 }));
     }
 
-    //không tự gửi lại: mỗi lần sai PIN đều bị đếm
+    //không tự gửi lại: mỗi lần sai PIN đều bị đếm, và mã xác thực khuôn mặt chỉ dùng được một lần
     @Override
-    public Party verifyPin(UUID userId, String pin) {
+    public Party verifyPin(UUID userId, String pin, String faceCheckToken) {
+        var body = new LinkedHashMap<String, Object>();
+        body.put("pin", pin);
+        if (faceCheckToken != null) {
+            body.put("faceCheckToken", faceCheckToken);
+        }
         return call(() -> restClient.post()
                 .uri("/internal/users/{id}/pin/verify", userId)
-                .body(Map.of("pin", pin))
+                .body(body)
                 .exchange((request, response) -> {
                     var status = response.getStatusCode();
                     var type = switch (status.value()) {

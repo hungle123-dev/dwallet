@@ -25,4 +25,8 @@ public class TransferCommand {
     @ToString.Exclude
     String pin;
 
+    //trống nếu không kèm xác thực khuôn mặt
+    @ToString.Exclude
+    String faceCheckToken;
+
 }

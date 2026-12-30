@@ -47,12 +47,12 @@ server:
   port: 8083
 dwallet:
   limits:
-    unverified:
-      per-transaction: 2000000
-      daily: 5000000
-    verified:
-      per-transaction: 50000000
-      daily: 100000000
+    per-transaction: 20000000
+    daily: 50000000
+    monthly: 100000000
+    # Vượt một trong hai mức này thì phải xác thực khuôn mặt.
+    face-check-per-transaction: 10000000
+    face-check-daily: 20000000
 springdoc:
   paths-to-exclude: /internal/**
 management:

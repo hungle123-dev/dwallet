@@ -7,7 +7,7 @@
 
 Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mục tiêu và điều kiện hoàn thành của từng milestone nằm ở [Roadmap](roadmap.md). Xong việc nào thì đánh dấu việc đó trong cùng Pull Request.
 
-**Việc tiếp theo:** M4, chưa KYC thì không chuyển được tiền; thêm hạn mức tháng.
+**Việc tiếp theo:** M4, payment-simulator.
 
 ---
 
@@ -66,8 +66,8 @@ Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mụ
 - [ ] payment-service: tạo phiên thanh toán, nhận webhook có chữ ký (FR-TOP-02)
 - [ ] Luồng nạp tiền, gồm cả hết hạn và thanh toán đến muộn (FR-TOP-01, FR-TOP-03, FR-TOP-04)
 - [x] KYC giả lập (FR-USR-04), gửi email kết quả; mỗi service có DLT riêng
-- [ ] Chưa KYC thì không chuyển được tiền; thêm hạn mức tháng ([SRS §4](../01-requirements/SRS.md#khác-với-quy-định-ví-điện-tử-việt-nam))
-- [ ] Xác thực thêm (giả lập) khi giao dịch vượt ngưỡng ([SRS §4](../01-requirements/SRS.md#khác-với-quy-định-ví-điện-tử-việt-nam))
+- [x] Chưa KYC thì không chuyển được tiền; thêm hạn mức tháng (BR-04, BR-13)
+- [x] Xác thực khuôn mặt giả lập khi giao dịch vượt ngưỡng (FR-USR-06, BR-14)
 - [ ] Luồng rút tiền, hoàn tiền khi chi hộ thất bại (FR-WDR-01..04)
 - [ ] Job khôi phục giao dịch nạp và rút bị treo (FR-REC-03)
 - [ ] Job kiểm bất biến sổ cái (FR-REC-02)

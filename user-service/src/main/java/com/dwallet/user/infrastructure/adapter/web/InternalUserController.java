@@ -29,7 +29,7 @@ public class InternalUserController implements InternalUsersApi {
 
     @Override
     public ResponseEntity<UserSummaryDTO> verifyPin(UUID id, PinVerificationDTO request) {
-        return ResponseEntity.ok(pinAdapter.verifyPin(id, request.getPin()));
+        return ResponseEntity.ok(pinAdapter.verifyPin(id, request));
     }
 
 }

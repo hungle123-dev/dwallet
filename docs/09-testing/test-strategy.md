@@ -60,6 +60,8 @@ flowchart TB
 | TC-CON-03 | 2 request vượt hạn mức ngày chạy song song | Chỉ 1 request được chấp nhận |
 | TC-CON-04 | Chạy 2 instance wallet-service cùng lúc | Kết quả như TC-CON-01 |
 | TC-CON-05 | `WITHDRAW_RELEASE` và `WITHDRAW_SETTLE` của cùng một lần rút chạy song song | Đúng một lệnh được ghi, lệnh kia `INVALID_STATE_TRANSITION`, quỹ `SUSPENSE` về như trước khi giữ (INV-8) |
+| TC-CON-06 | Nhiều giao dịch nhỏ chạy song song, tổng vượt ngưỡng xác thực khuôn mặt | Chỉ phần trong ngưỡng được nhận, còn lại `FACE_CHECK_REQUIRED` |
+| TC-CON-07 | Một mã xác thực khuôn mặt dùng cho nhiều request song song | Đúng 1 request được nhận |
 
 ### 3.3 Transaction / Saga
 | ID | Kịch bản | Kỳ vọng |
@@ -91,11 +93,11 @@ flowchart TB
 | TC-SEC-02 | Gọi `/internal/**` qua gateway | `404` |
 | TC-SEC-03 | Gọi `/internal/postings` trực tiếp bằng token USER | `403` |
 | TC-SEC-04 | Webhook sai chữ ký / timestamp cũ | `401` |
-| TC-SEC-05 | Log có chứa PIN | Không có (assert trên log appender) |
+| TC-SEC-05 | Log có chứa PIN hoặc mã xác thực khuôn mặt | Không có (assert trên log appender) |
 
 ## 4. E2E scenarios (docker compose)
 
-1. **Happy journey:** đăng ký 2 user → đăng nhập → onboarding → nạp 500k → A chuyển 150k cho B → B rút 100k → kiểm tra số dư, sao kê, email (Mailpit API) và INV-5 → làm mới token, đăng xuất.
+1. **Happy journey:** đăng ký 2 user → đăng nhập → onboarding → KYC → nạp 500k → A chuyển 150k cho B → B rút 100k → kiểm tra số dư, sao kê, email (Mailpit API) và INV-5 → làm mới token, đăng xuất.
 2. **Withdrawal failure:** simulator `FAILURE_RATE=1.0` → rút tiền → số dư được hoàn.
 3. **Duplicate webhook:** `SIMULATOR_DUPLICATE_WEBHOOK=true` → chỉ cộng 1 lần.
 
@@ -118,7 +120,7 @@ Sau load test: chạy job kiểm bất biến, kết quả phải bằng 0 vi ph
 - Luật nghiệp vụ được kiểm hết các nhánh ở unit test. Integration test kiểm những gì chỉ database thật mới chứng minh được: câu truy vấn, khóa, ràng buộc và chạy song song.
 - Test song song cho mọi luồng bắt đầu cùng lúc và luôn lấy kết quả của từng luồng, để lỗi không bị nuốt. Chờ theo điều kiện, không dùng `Thread.sleep`.
 - Hết giờ chờ khóa và deadlock đều phải có test riêng: phải trả `503` và không ghi gì.
-- Thời gian trong test là đồng hồ giả, để kiểm được hết hạn, hạn mức ngày và khóa PIN.
+- Thời gian trong test là đồng hồ giả, để kiểm được hết hạn, hạn mức và khóa PIN.
 
 ## 7. Quality gates trong CI
 
@@ -144,7 +146,9 @@ Sau load test: chạy job kiểm bất biến, kết quả phải bằng 0 vi ph
 | FR-TRF-01 | TC-LED-01, E2E #1 |
 | FR-TRF-03, BR-09 | TC-TRX-02, TC-TRX-03, TC-LED-04, TC-LED-05 |
 | FR-TRF-04, BR-01 | TC-LED-03, TC-CON-01 |
-| BR-03, BR-04 | Unit test, TC-CON-03 |
+| BR-03, BR-04 | Unit test, Integration test, TC-CON-03 |
+| BR-13 | Unit test, Integration test |
+| FR-USR-06, BR-14 | Integration test, TC-CON-06, TC-CON-07, smoke test |
 | BR-06 | Unit test |
 | FR-TOP-01, FR-TOP-03 | Integration test, E2E #1 |
 | FR-TOP-02 | TC-SEC-04, TC-TRX-07, E2E #3 |

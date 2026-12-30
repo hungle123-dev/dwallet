@@ -14,9 +14,11 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
@@ -39,6 +41,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 class TransferIT extends AbstractIT {
 
     private static final String PIN = "739164";
+
+    private static final String FACE_CHECK = "token-of-face-check";
 
     private final UUID sender = UUID.randomUUID();
 
@@ -164,6 +168,7 @@ class TransferIT extends AbstractIT {
     @CsvSource({
             "422, INVALID_PIN",
             "422, PIN_NOT_SET",
+            "422, INVALID_FACE_CHECK",
             "423, PIN_LOCKED",
             "404, NOT_ONBOARDED"
     })
@@ -215,18 +220,95 @@ class TransferIT extends AbstractIT {
     }
 
     @Test
-    void shouldStopAtDailyLimit() {
-        transfer(UUID.randomUUID(), request(2_000_000)).statusCode(200);
-        transfer(UUID.randomUUID(), request(2_000_000)).statusCode(200);
+    void shouldRequireVerifiedSender() {
+        SERVICES.stubFor(post(urlEqualTo(pinPath())).willReturn(okJson(user(sender, "Alice N***", "PENDING"))));
 
-        transfer(UUID.randomUUID(), request(1_000_001))
+        transfer(UUID.randomUUID(), request(150_000))
+                .statusCode(422)
+                .body("code", is("KYC_REQUIRED"));
+
+        assertEquals(0, transactionsOfSender());
+        assertEquals(0, usedToday());
+        SERVICES.verify(0, postRequestedFor(urlEqualTo("/internal/postings")));
+    }
+
+    @Test
+    void shouldSendToRecipientWhoIsNotVerified() {
+        SERVICES.stubFor(get(urlPathEqualTo("/internal/users")).willReturn(okJson(user(recipient, "Bob T***", "NONE"))));
+
+        transfer(UUID.randomUUID(), request(150_000)).statusCode(200);
+    }
+
+    @Test
+    void shouldStopAtDailyLimit() {
+        transfer(UUID.randomUUID(), withFaceCheck(20_000_000)).statusCode(200);
+        transfer(UUID.randomUUID(), withFaceCheck(20_000_000)).statusCode(200);
+
+        transfer(UUID.randomUUID(), withFaceCheck(10_000_001))
                 .statusCode(422)
                 .body("code", is("LIMIT_EXCEEDED"));
         assertEquals(2, transactionsOfSender());
 
         //what is left can still be sent
-        transfer(UUID.randomUUID(), request(1_000_000)).statusCode(200);
-        assertEquals(5_000_000, usedToday());
+        transfer(UUID.randomUUID(), withFaceCheck(10_000_000)).statusCode(200);
+        assertEquals(50_000_000, usedToday());
+        assertEquals(50_000_000, usedThisMonth());
+    }
+
+    @Test
+    void shouldStopAtMonthlyLimit() {
+        jdbcTemplate.update("INSERT INTO monthly_limit_usage VALUES (?, date_trunc('month', now() AT TIME ZONE "
+                + "'Asia/Ho_Chi_Minh')::date, 95000000)", sender);
+
+        transfer(UUID.randomUUID(), request(5_000_001))
+                .statusCode(422)
+                .body("code", is("LIMIT_EXCEEDED"))
+                .body("detail", is("Amount is over what is left of this month's limit"));
+        //nothing is taken from the day either
+        assertEquals(0, usedToday());
+        assertEquals(0, transactionsOfSender());
+
+        transfer(UUID.randomUUID(), request(5_000_000)).statusCode(200);
+        assertEquals(100_000_000, usedThisMonth());
+    }
+
+    @Test
+    void shouldAskForFaceCheckAboveTenMillion() {
+        var key = UUID.randomUUID();
+        transfer(UUID.randomUUID(), request(10_000_000)).statusCode(200);
+
+        transfer(key, request(10_000_001))
+                .statusCode(422)
+                .body("code", is("FACE_CHECK_REQUIRED"));
+        assertEquals(1, transactionsOfSender());
+        assertEquals(10_000_000, usedToday());
+        assertEquals(10_000_000, usedThisMonth());
+
+        //same key works again with a face check, and the token goes to user-service
+        transfer(key, withFaceCheck(10_000_001)).statusCode(200);
+        SERVICES.verify(1, postRequestedFor(urlEqualTo(pinPath())).withRequestBody(equalToJson(
+                "{\"pin\":\"" + PIN + "\",\"faceCheckToken\":\"" + FACE_CHECK + "\"}")));
+    }
+
+    @Test
+    void shouldAskForFaceCheckWhenDayGoesAboveTwentyMillion() {
+        transfer(UUID.randomUUID(), request(10_000_000)).statusCode(200);
+        transfer(UUID.randomUUID(), request(10_000_000)).statusCode(200);
+
+        transfer(UUID.randomUUID(), request(1_000)).statusCode(422).body("code", is("FACE_CHECK_REQUIRED"));
+
+        transfer(UUID.randomUUID(), withFaceCheck(1_000)).statusCode(200);
+    }
+
+    @Test
+    void shouldNotAvoidFaceCheckByRunningSmallTransfersAtOnce() throws Exception {
+        var responses = sendTogether(6, request(5_000_000));
+
+        assertEquals(4, responses.stream().filter(response -> response.statusCode() == 200).count());
+        assertEquals(2, responses.stream()
+                .filter(response -> "FACE_CHECK_REQUIRED".equals(response.path("code"))).count());
+        assertEquals(20_000_000, usedToday());
+        assertEquals(20_000_000, usedThisMonth());
     }
 
     @Test
@@ -237,6 +319,7 @@ class TransferIT extends AbstractIT {
         transfer(UUID.randomUUID(), request(2_000_000)).statusCode(422);
 
         assertEquals(0, usedToday());
+        assertEquals(0, usedThisMonth());
     }
 
     @Test
@@ -246,27 +329,19 @@ class TransferIT extends AbstractIT {
         transfer(UUID.randomUUID(), request(2_000_000)).statusCode(202);
 
         assertEquals(2_000_000, usedToday());
+        assertEquals(2_000_000, usedThisMonth());
     }
 
     @Test
     void shouldNotPassDailyLimitWhenTransfersRunAtOnce() throws Exception {
-        transfer(UUID.randomUUID(), request(2_000_000)).statusCode(200);
-        transfer(UUID.randomUUID(), request(2_000_000)).statusCode(200);
+        transfer(UUID.randomUUID(), withFaceCheck(20_000_000)).statusCode(200);
+        transfer(UUID.randomUUID(), withFaceCheck(20_000_000)).statusCode(200);
 
-        var statuses = new ArrayList<Integer>();
-        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            var futures = new ArrayList<Future<Response>>();
-            for (int i = 0; i < 6; i++) {
-                futures.add(executor.submit(() -> send(UUID.randomUUID(), request(1_000_000))));
-            }
-            for (var future : futures) {
-                statuses.add(future.get().statusCode());
-            }
-        }
+        var statuses = sendTogether(6, withFaceCheck(10_000_000)).stream().map(Response::statusCode).toList();
 
         assertEquals(1, statuses.stream().filter(status -> status == 200).count(), statuses.toString());
         assertEquals(5, statuses.stream().filter(status -> status == 422).count(), statuses.toString());
-        assertEquals(5_000_000, usedToday());
+        assertEquals(50_000_000, usedToday());
     }
 
     @Test
@@ -301,14 +376,16 @@ class TransferIT extends AbstractIT {
     }
 
     @Test
-    void shouldNeverLogOrStorePin(CapturedOutput output) {
-        transfer(UUID.randomUUID(), request(150_000)).statusCode(200);
+    void shouldNeverLogOrStorePinAndFaceCheck(CapturedOutput output) {
+        transfer(UUID.randomUUID(), withFaceCheck(150_000)).statusCode(200);
         ledgerAnswers(aResponse().withStatus(503));
         transfer(UUID.randomUUID(), request(150_000)).statusCode(202);
 
-        assertFalse(output.getAll().contains(PIN));
-        assertEquals(0, jdbcTemplate.queryForObject(
-                "SELECT count(*) FROM transactions t WHERE t::text LIKE '%" + PIN + "%'", Integer.class));
+        for (var secret : List.of(PIN, FACE_CHECK)) {
+            assertFalse(output.getAll().contains(secret));
+            assertEquals(0, jdbcTemplate.queryForObject(
+                    "SELECT count(*) FROM transactions t WHERE t::text LIKE '%" + secret + "%'", Integer.class));
+        }
     }
 
     private String pinPath() {
@@ -320,8 +397,12 @@ class TransferIT extends AbstractIT {
     }
 
     private String user(UUID id, String maskedName) {
-        return "{\"id\":\"%s\",\"maskedName\":\"%s\",\"kycStatus\":\"NONE\",\"extra\":1}"
-                .formatted(id, maskedName);
+        return user(id, maskedName, "VERIFIED");
+    }
+
+    private String user(UUID id, String maskedName, String kycStatus) {
+        return "{\"id\":\"%s\",\"maskedName\":\"%s\",\"kycStatus\":\"%s\",\"extra\":1}"
+                .formatted(id, maskedName, kycStatus);
     }
 
     private String json(long amount) {
@@ -335,6 +416,31 @@ class TransferIT extends AbstractIT {
                 "amount", Map.of("amount", amount, "currency", "VND"),
                 "description", "lunch",
                 "pin", PIN);
+    }
+
+    private Map<String, Object> withFaceCheck(long amount) {
+        var request = new HashMap<>(request(amount));
+        request.put("faceCheckToken", FACE_CHECK);
+        return request;
+    }
+
+    //mỗi request một Idempotency-Key
+    private List<Response> sendTogether(int count, Map<String, Object> body) throws Exception {
+        var barrier = new CyclicBarrier(count);
+        var responses = new ArrayList<Response>();
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var futures = new ArrayList<Future<Response>>();
+            for (int i = 0; i < count; i++) {
+                futures.add(executor.submit(() -> {
+                    barrier.await();
+                    return send(UUID.randomUUID(), body);
+                }));
+            }
+            for (var future : futures) {
+                responses.add(future.get());
+            }
+        }
+        return responses;
     }
 
     private Response send(UUID key, Map<String, Object> body) {
@@ -358,6 +464,11 @@ class TransferIT extends AbstractIT {
     private long usedToday() {
         return jdbcTemplate.queryForObject("SELECT coalesce(sum(used_amount), 0) FROM limit_usage WHERE user_id = ?",
                 Long.class, sender);
+    }
+
+    private long usedThisMonth() {
+        return jdbcTemplate.queryForObject(
+                "SELECT coalesce(sum(used_amount), 0) FROM monthly_limit_usage WHERE user_id = ?", Long.class, sender);
     }
 
     private int transactionsOfSender() {

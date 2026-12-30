@@ -44,15 +44,6 @@ done
 expect 200 GET /api/v1/wallets/me '"status":"ACTIVE"' "$alice"
 expect 200 GET /api/v1/wallets/me/statement '"items"' "$alice"
 
-# KYC được duyệt sau 10 giây. Chạy lại trên dữ liệu cũ thì alice đã được duyệt.
-kyc='{"fullName":"Alice Nguyen","idNumber":"001099000001","faceSample":"face-of-alice"}'
-expect '202|409' POST /api/v1/users/me/kyc '' "$alice" "$kyc"
-for _ in {1..20}; do
-    curl -s -H "Authorization: Bearer $alice" "$BASE_URL/api/v1/users/me" | grep -qF '"kycStatus":"VERIFIED"' && break
-    sleep 1
-done
-expect 200 GET /api/v1/users/me '"kycStatus":"VERIFIED"' "$alice"
-
 # Chuyển tiền: bob cần có hồ sơ và ví, alice cần có tiền và PIN.
 bob="$(scripts/get-token.sh bob)"
 expect '201|200' POST /api/v1/users/me/onboarding '"phoneNumber":"+84900000002"' "$bob"
@@ -60,17 +51,34 @@ for _ in {1..10}; do
     [[ "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $bob" "$BASE_URL/api/v1/wallets/me")" == 200 ]] && break
     sleep 0.5
 done
-scripts/topup.sh alice 500000 >/dev/null
 expect 204 PUT /api/v1/users/me/pin '' "$alice" '{"pin":"281947","currentPin":"281947"}'
+
+# KYC được duyệt sau 10 giây. Chạy lại trên dữ liệu cũ thì đã được duyệt từ trước.
+expect '202|409' POST /api/v1/users/me/kyc '' "$alice" \
+    '{"fullName":"Alice Nguyen","idNumber":"001099000001","faceSample":"face-of-alice"}'
+expect '202|409' POST /api/v1/users/me/kyc '' "$bob" \
+    '{"fullName":"Bob Tran","idNumber":"001099000002","faceSample":"face-of-bob"}'
+for token in "$alice" "$bob"; do
+    for _ in {1..20}; do
+        curl -s -H "Authorization: Bearer $token" "$BASE_URL/api/v1/users/me" | grep -qF '"kycStatus":"VERIFIED"' && break
+        sleep 1
+    done
+    expect 200 GET /api/v1/users/me '"kycStatus":"VERIFIED"' "$token"
+done
+scripts/topup.sh alice 500000 >/dev/null
 
 balance() {
     curl -sS --fail-with-body -H "Authorization: Bearer $1" "$BASE_URL/api/v1/wallets/me" |
         sed -E 's/.*"amount":([0-9]+).*/\1/'
 }
+new_key() {
+    openssl rand -hex 16 | sed -E 's/(.{8})(.{4})(.{4})(.{4})(.{12})/\1-\2-\3-\4-\5/'
+}
+
 alice_before="$(balance "$alice")"
 bob_before="$(balance "$bob")"
 
-key="$(openssl rand -hex 16 | sed -E 's/(.{8})(.{4})(.{4})(.{4})(.{12})/\1-\2-\3-\4-\5/')"
+key="$(new_key)"
 transfer='{"recipientPhone":"+84900000002","amount":{"amount":150000,"currency":"VND"},"pin":"281947"}'
 expect 200 POST /api/v1/transfers '"status":"COMPLETED"' "$alice" "$transfer" "Idempotency-Key: $key"
 # Gửi lại cùng key không trừ tiền lần nữa.
@@ -105,6 +113,21 @@ if [[ "$(emails)" != 2 ]]; then
     exit 1
 fi
 echo "OK      alice and bob each got one email"
+
+# Trên 10 triệu phải kèm mã xác thực khuôn mặt, mỗi mã dùng được một lần. Chuyển nhiều hơn số dư nên tiền không đi.
+too_much="$(( $(balance "$alice") + 1 ))"
+(( too_much > 10000000 )) || too_much=10000001
+large() {
+    echo "{\"recipientPhone\":\"+84900000002\",\"amount\":{\"amount\":$too_much,\"currency\":\"VND\"},\"pin\":\"281947\"$1}"
+}
+if (( too_much <= 20000000 )); then
+    expect 422 POST /api/v1/transfers '"code":"FACE_CHECK_REQUIRED"' "$alice" "$(large '')" "Idempotency-Key: $(new_key)"
+    expect 201 POST /api/v1/users/me/face-checks '"faceCheckToken"' "$alice" '{"faceSample":"face-of-alice"}'
+    face="$(sed -E 's/.*"faceCheckToken":"([^"]+)".*/\1/' "$BODY")"
+    face=",\"faceCheckToken\":\"$face\""
+    expect 422 POST /api/v1/transfers '"code":"INSUFFICIENT_FUNDS"' "$alice" "$(large "$face")" "Idempotency-Key: $(new_key)"
+    expect 422 POST /api/v1/transfers '"code":"INVALID_FACE_CHECK"' "$alice" "$(large "$face")" "Idempotency-Key: $(new_key)"
+fi
 
 expect 404 POST /internal/postings '"code":"RESOURCE_NOT_FOUND"' "$service"
 

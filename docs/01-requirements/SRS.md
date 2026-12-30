@@ -68,7 +68,7 @@ flowchart LR
 | C-03 | Triển khai một region. Không yêu cầu multi-region. |
 | C-04 | Payment provider và KYC là giả lập, nhưng luồng giao tiếp giống tích hợp thật. |
 | C-05 | Backend dùng Java 25 (LTS) + Spring Boot 4.2. Mỗi service có database riêng. |
-| C-06 | Múi giờ lưu trữ: UTC. Múi giờ hiển thị và tính hạn mức ngày: `Asia/Ho_Chi_Minh`. |
+| C-06 | Múi giờ lưu trữ: UTC. Múi giờ hiển thị và tính hạn mức ngày, tháng: `Asia/Ho_Chi_Minh`. |
 
 ---
 
@@ -88,6 +88,7 @@ flowchart LR
 | FR-USR-03 | Người dùng thiết lập và đổi **PIN giao dịch** 6 số. | M | PIN được hash. Đổi PIN phải nhập PIN cũ. |
 | FR-USR-04 | Người dùng nộp thông tin KYC (họ tên, số CCCD, dữ liệu khuôn mặt giả lập). | M | Trạng thái `PENDING` → `VERIFIED`/`REJECTED`. Bản giả lập tự duyệt sau 10 giây nếu số CCCD đủ 12 chữ số và chưa xác minh cho ai khác; còn lại thì từ chối, được nộp lại. Người dùng nhận email kết quả. |
 | FR-USR-05 | Tra cứu người nhận theo số điện thoại, trả về tên **đã che**. | M | Ví dụ: `Nguyễn V*** A`. Có rate limit chống dò số. |
+| FR-USR-06 | Người dùng đã KYC xác thực lại khuôn mặt (giả lập) để làm giao dịch lớn (BR-14). | M | Khớp dữ liệu lúc KYC thì nhận một mã dùng một lần, hạn 5 phút. Không khớp trả `FACE_NOT_MATCHED`. |
 
 ### 3.2 Ví (WAL)
 
@@ -104,14 +105,14 @@ flowchart LR
 | FR-TRF-01 | Người dùng chuyển tiền tới người dùng khác theo **số điện thoại**, kèm nội dung (≤ 140 ký tự). | M | Thành công thì người gửi bị trừ và người nhận được cộng **trong cùng một DB transaction**. |
 | FR-TRF-02 | Mỗi giao dịch chuyển tiền phải xác nhận bằng PIN. | M | Sai PIN trả `INVALID_PIN`. Sai 5 lần liên tiếp trả `PIN_LOCKED` (BR-07). |
 | FR-TRF-03 | API chuyển tiền phải **idempotent** theo `Idempotency-Key`. | M | Gửi lại cùng key và cùng payload thì nhận lại cùng kết quả, chỉ trừ tiền một lần. Cùng key mà khác payload trả `422 IDEMPOTENCY_KEY_REUSED`. |
-| FR-TRF-04 | Kiểm tra số dư, hạn mức, trạng thái ví trước khi chuyển. | M | Lỗi trả mã rõ ràng: `INSUFFICIENT_FUNDS`, `LIMIT_EXCEEDED`, `WALLET_LOCKED`... |
+| FR-TRF-04 | Kiểm tra KYC, xác thực khuôn mặt, hạn mức, số dư, trạng thái ví trước khi chuyển. | M | Lỗi trả mã rõ ràng: `KYC_REQUIRED`, `FACE_CHECK_REQUIRED`, `LIMIT_EXCEEDED`, `INSUFFICIENT_FUNDS`, `WALLET_LOCKED`... |
 | FR-TRF-05 | Cả người gửi và người nhận nhận email thông báo khi giao dịch hoàn tất. | S | Email gửi trong ≤ 30 giây, không gửi trùng. |
 
 ### 3.4 Nạp tiền (TOP)
 
 | ID | Yêu cầu | Ưu tiên | Tiêu chí chấp nhận |
 |---|---|---|---|
-| FR-TOP-01 | Người dùng tạo yêu cầu nạp tiền và nhận `checkoutUrl` của cổng thanh toán. | M | Giao dịch ở trạng thái `AWAITING_PAYMENT`. |
+| FR-TOP-01 | Người dùng tạo yêu cầu nạp tiền và nhận `checkoutUrl` của cổng thanh toán. | M | Giao dịch ở trạng thái `AWAITING_PAYMENT`. Chưa KYC thì trả `KYC_REQUIRED`. |
 | FR-TOP-02 | Hệ thống nhận kết quả từ cổng thanh toán qua **webhook** có chữ ký. | M | Webhook sai chữ ký bị từ chối `401`. Webhook trùng không cộng tiền hai lần. |
 | FR-TOP-03 | Khi thanh toán thành công, ví được cộng tiền và giao dịch chuyển `COMPLETED`. | M | Ledger: DEBIT `SYSTEM_TOPUP_SETTLEMENT`, CREDIT ví user. |
 | FR-TOP-04 | Yêu cầu nạp không được thanh toán trong 15 phút thì chuyển `EXPIRED`. | M | Nếu webhook thành công đến muộn sau khi đã `EXPIRED`, hệ thống **vẫn cộng tiền** (BR-10). |
@@ -151,8 +152,8 @@ flowchart LR
 |---|---|
 | BR-01 | Ví người dùng **không bao giờ có số dư âm**. |
 | BR-02 | Số tiền tối thiểu mỗi giao dịch: **1.000 ₫**. |
-| BR-03 | Hạn mức mỗi giao dịch: **2.000.000 ₫** nếu chưa KYC, **50.000.000 ₫** nếu đã KYC. |
-| BR-04 | Hạn mức chuyển và rút **mỗi ngày** (theo giờ VN): **5.000.000 ₫** nếu chưa KYC, **100.000.000 ₫** nếu đã KYC. Nạp tiền không tính vào hạn mức này. |
+| BR-03 | Hạn mức chuyển và rút mỗi giao dịch: **20.000.000 ₫**. |
+| BR-04 | Hạn mức chuyển và rút (theo giờ VN): **50.000.000 ₫** mỗi ngày, **100.000.000 ₫** mỗi tháng. Nạp tiền không tính vào hai hạn mức này. |
 | BR-05 | Chuyển P2P miễn phí. Rút tiền mất phí cố định **3.300 ₫** mỗi giao dịch. |
 | BR-06 | Không được chuyển tiền cho chính mình. |
 | BR-07 | Nhập sai PIN 5 lần liên tiếp thì khóa PIN **30 phút**. Nhập đúng thì bộ đếm reset. |
@@ -161,16 +162,17 @@ flowchart LR
 | BR-10 | Tiền đã thực nhận từ cổng thanh toán **luôn phải được ghi có** cho người dùng, kể cả khi yêu cầu nạp đã hết hạn. |
 | BR-11 | Bút toán sổ cái **không bao giờ bị sửa hay xóa**. Mọi điều chỉnh đều thực hiện bằng posting đảo. |
 | BR-12 | Giao dịch chỉ được đảo trong vòng **30 ngày** kể từ khi hoàn tất. |
+| BR-13 | Chưa KYC thì không nạp, chuyển hay rút được (`KYC_REQUIRED`). Vẫn mở ví, xem ví và nhận chuyển khoản được. |
+| BR-14 | Chuyển hoặc rút trên **10.000.000 ₫**, hoặc làm tổng trong ngày vượt **20.000.000 ₫**, thì phải kèm xác thực khuôn mặt (giả lập). Mỗi lần xác thực dùng cho một giao dịch, trong vòng **5 phút**. |
 
 ### Khác với quy định ví điện tử Việt Nam
 
-Các con số ở BR-02..BR-05 và BR-07 là dự án tự đặt, không lấy từ quy định. So với quy định hiện hành (tra tháng 12/2026 qua các bài tóm tắt, chưa đối chiếu văn bản gốc), hệ thống còn khác những điểm sau:
+[Hạn mức tháng](https://thuvienphapluat.vn/phap-luat-doanh-nghiep/bai-viet/han-muc-giao-dich-qua-vi-dien-tu-trong-trung-gian-thanh-toan-toi-da-len-den-100-trieu-tu-ngay-17-7-2024-8787.html) ở BR-04, luật KYC ở BR-13 và ngưỡng ở BR-14 lấy theo quy định. Các con số còn lại ở BR-02..BR-05 và BR-07 là dự án tự đặt. So với quy định hiện hành (tra tháng 12/2026 qua các bài tóm tắt, chưa đối chiếu văn bản gốc), hệ thống còn khác những điểm sau:
 
 | Quy định | dwallet hiện nay | Sẽ làm |
 |---|---|---|
-| Chỉ được giao dịch sau khi đối chiếu giấy tờ và sinh trắc học, [từ 1/1/2025](https://thuvienphapluat.vn/chinh-sach-phap-luat-moi/vn/ho-tro-phap-luat/chinh-sach-moi/67521/tu-01-01-2025-chi-duoc-chuyen-tien-trong-vi-dien-tu-khi-da-xac-thuc-sinh-trac-hoc). Mở ví cũng cần sinh trắc học, [từ 1/1/2026](https://vietstock.vn/2025/11/tu-1-1-2026-muon-mo-vi-dien-tu-phai-xac-minh-thong-tin-sinh-trac-hoc-757-1370740.htm) | Chưa KYC vẫn có ví và chuyển được tiền, chỉ bị hạn mức thấp hơn | M4: chưa KYC thì không chuyển được tiền. Ví vẫn mở ngay khi onboarding |
-| Chuyển tiền và thanh toán tối đa [100 triệu ₫ mỗi tháng](https://thuvienphapluat.vn/phap-luat-doanh-nghiep/bai-viet/han-muc-giao-dich-qua-vi-dien-tu-trong-trung-gian-thanh-toan-toi-da-len-den-100-trieu-tu-ngay-17-7-2024-8787.html) cho một khách hàng tại một tổ chức (trừ một số loại hóa đơn) | Chỉ có hạn mức mỗi giao dịch và mỗi ngày | M4: thêm hạn mức tháng |
-| Giao dịch trên 10 triệu ₫, hoặc cộng dồn trên 20 triệu ₫ một ngày, phải [xác thực sinh trắc học](https://sbv.gov.vn/en/w/sbv624798) | Mọi giao dịch chỉ cần PIN | M4: thêm một bước xác thực giả lập khi vượt ngưỡng |
+| Chỉ được giao dịch sau khi đối chiếu giấy tờ và sinh trắc học, [từ 1/1/2025](https://thuvienphapluat.vn/chinh-sach-phap-luat-moi/vn/ho-tro-phap-luat/chinh-sach-moi/67521/tu-01-01-2025-chi-duoc-chuyen-tien-trong-vi-dien-tu-khi-da-xac-thuc-sinh-trac-hoc). Mở ví cũng cần sinh trắc học, [từ 1/1/2026](https://vietstock.vn/2025/11/tu-1-1-2026-muon-mo-vi-dien-tu-phai-xac-minh-thong-tin-sinh-trac-hoc-757-1370740.htm) | Chưa KYC thì không chuyển được tiền, nhưng ví vẫn mở ngay khi onboarding và nhận được tiền. KYC là giả lập: không đối chiếu giấy tờ thật | Không |
+| Giao dịch trên 10 triệu ₫, hoặc cộng dồn trên 20 triệu ₫ một ngày, phải [xác thực sinh trắc học](https://sbv.gov.vn/en/w/sbv624798) | Có bước xác thực thêm đúng ngưỡng này, nhưng chỉ so một chuỗi thay cho dữ liệu khuôn mặt | Không |
 | Ví phải [liên kết với tài khoản ngân hàng](https://thuvienphapluat.vn/chinh-sach-phap-luat-moi/vn/ho-tro-phap-luat/chinh-sach-moi/67503/quy-dinh-ve-lien-ket-vi-dien-tu-voi-tai-khoan-ngan-hang-tu-ngay-17-7-2024) của chính chủ | Không có liên kết | M7: liên kết ngân hàng giả lập |
 
 ---
@@ -204,14 +206,14 @@ Các con số ở BR-02..BR-05 và BR-07 là dự án tự đặt, không lấy 
 | | |
 |---|---|
 | **Actor** | End User |
-| **Tiền điều kiện** | Đã đăng nhập, ví `ACTIVE`, đã thiết lập PIN |
+| **Tiền điều kiện** | Đã đăng nhập, đã KYC, ví `ACTIVE`, đã thiết lập PIN |
 | **Hậu điều kiện (thành công)** | Ví người gửi giảm X, ví người nhận tăng X, giao dịch `COMPLETED`, hai bên nhận email |
-| **Yêu cầu liên quan** | FR-TRF-01..05, BR-01..04, BR-06..09 |
+| **Yêu cầu liên quan** | FR-TRF-01..05, FR-USR-06, BR-01..04, BR-06..09, BR-13, BR-14 |
 
 **Luồng chính**
 1. User nhập SĐT người nhận. Hệ thống hiển thị tên đã che (FR-USR-05).
 2. User nhập số tiền, nội dung, PIN. Client sinh `Idempotency-Key` (UUID).
-3. Hệ thống kiểm tra: không tự chuyển cho mình, số tiền hợp lệ, PIN đúng, hạn mức còn, ví hai bên `ACTIVE`, đủ số dư.
+3. Hệ thống kiểm tra: không tự chuyển cho mình, số tiền hợp lệ, PIN đúng, đã KYC, hạn mức còn, có mã xác thực khuôn mặt nếu cần (BR-14), ví hai bên `ACTIVE`, đủ số dư.
 4. Hệ thống ghi sổ: DEBIT ví gửi, CREDIT ví nhận (atomic).
 5. Hệ thống trả kết quả `COMPLETED` kèm `transactionId`.
 6. Hệ thống gửi email cho cả hai bên (bất đồng bộ).
@@ -223,10 +225,13 @@ Các con số ở BR-02..BR-05 và BR-07 là dự án tự đặt, không lấy 
 - 3b. Sai PIN → `INVALID_PIN` (còn N lần thử). Lần thứ 5 → `PIN_LOCKED`.
 - 3c. Vượt hạn mức → `LIMIT_EXCEEDED`.
 - 3d. Không đủ số dư → `INSUFFICIENT_FUNDS`. Giao dịch được ghi nhận `FAILED`.
+- 3e. Chưa KYC → `KYC_REQUIRED`.
+- 3f. Vượt ngưỡng BR-14 mà không kèm mã → `FACE_CHECK_REQUIRED`. Client cho user xác thực khuôn mặt (FR-USR-06), rồi gửi lại kèm mã, cùng `Idempotency-Key`.
+- 3g. Mã sai, hết hạn hoặc đã dùng → `INVALID_FACE_CHECK`. Làm lại như 3f.
 - 4a. wallet-service không phản hồi (timeout) → giao dịch giữ `PROCESSING`, hệ thống retry với cùng reference. Client nhận `202 Accepted` và tra cứu trạng thái sau (FR-REC-03).
 
 ### UC-02: Nạp tiền
-1. User nhập số tiền → hệ thống tạo giao dịch `AWAITING_PAYMENT` và trả `checkoutUrl`.
+1. User (đã KYC) nhập số tiền → hệ thống tạo giao dịch `AWAITING_PAYMENT` và trả `checkoutUrl`.
 2. User thanh toán trên trang của payment simulator.
 3. Simulator gọi webhook → payment-service xác thực chữ ký → phát `PaymentSucceeded`.
 4. transaction-service ra lệnh ghi có ví → wallet-service ghi sổ → giao dịch `COMPLETED`.

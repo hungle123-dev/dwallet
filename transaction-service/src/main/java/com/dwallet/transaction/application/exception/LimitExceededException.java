@@ -10,6 +10,8 @@ public final class LimitExceededException extends BusinessException {
 
     public static final String DAILY = "Amount is over what is left of today's limit";
 
+    public static final String MONTHLY = "Amount is over what is left of this month's limit";
+
     public LimitExceededException(String message) {
         super(REJECTED, "LIMIT_EXCEEDED", message);
     }
