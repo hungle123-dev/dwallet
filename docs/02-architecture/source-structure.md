@@ -10,7 +10,7 @@
 
 ## 1. Toàn dự án
 
-Đây là cấu trúc khi hoàn thành; hiện mới có `api-gateway/`, `user-service/`, `wallet-service/`, `transaction-service/`, `common/`, `docker/`, `scripts/` và `docs/`.
+Đây là cấu trúc khi hoàn thành; hiện mới có `api-gateway/`, `user-service/`, `wallet-service/`, `transaction-service/`, `notification-service/`, `payment-simulator/`, `common/`, `docker/`, `scripts/` và `docs/`.
 
 ```
 dwallet/
@@ -31,7 +31,7 @@ dwallet/
 └── README.md
 ```
 
-Mỗi service là một Maven module, build và chạy độc lập.
+Mỗi service là một Maven module, build và chạy độc lập. payment-simulator đóng vai hệ thống bên ngoài nên không dùng `common`.
 
 ---
 

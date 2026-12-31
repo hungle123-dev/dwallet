@@ -196,6 +196,25 @@ services:
       <<: *app-healthcheck
       test: wget -qO- http://127.0.0.1:8085/actuator/health/readiness
 
+  # Đóng vai cổng thanh toán bên ngoài, nên gọi vào hệ thống qua gateway. payment-service chưa có nên webhook chưa ai nhận.
+  payment-simulator:
+    <<: *app
+    build: payment-simulator
+    environment:
+      SIMULATOR_PUBLIC_URL: http://localhost:${SIMULATOR_PORT:-8090}
+      SIMULATOR_API_KEY: ${SIMULATOR_API_KEY:?run scripts/init-env.sh}
+      WEBHOOK_URL: http://api-gateway:8080/api/v1/payments/webhooks/simulator
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:?run scripts/init-env.sh}
+      SIMULATOR_FAILURE_RATE: ${SIMULATOR_FAILURE_RATE:-0}
+      SIMULATOR_WEBHOOK_DELAY_MS: ${SIMULATOR_WEBHOOK_DELAY_MS:-0}
+      SIMULATOR_DUPLICATE_WEBHOOK: ${SIMULATOR_DUPLICATE_WEBHOOK:-false}
+      SIMULATOR_SETTLEMENT_MISMATCH: ${SIMULATOR_SETTLEMENT_MISMATCH:-false}
+    ports:
+      - "127.0.0.1:${SIMULATOR_PORT:-8090}:8090"
+    healthcheck:
+      <<: *app-healthcheck
+      test: wget -qO- http://127.0.0.1:8090/actuator/health
+
   api-gateway:
     <<: *app
     build: api-gateway

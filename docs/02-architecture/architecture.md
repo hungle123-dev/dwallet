@@ -112,7 +112,7 @@ flowchart TB
 | **transaction-service** | 8083 | Tiếp nhận giao dịch, idempotency, hạn mức, **máy trạng thái + saga orchestration**, reversal | `transaction_db` | `transaction.events.v1`, `wallet.commands.v1`, `payment.commands.v1` | `wallet.events.v1`, `payment.events.v1` |
 | **payment-service** | 8084 | Tích hợp cổng thanh toán, webhook, payout, đối soát | `payment_db` | `payment.events.v1` | `payment.commands.v1` |
 | **notification-service** | 8085 | Gửi email theo template, chống gửi trùng | `notification_db` | | `transaction.events.v1`, `user.events.v1` |
-| **payment-simulator** | 8090 | Giả lập cổng thanh toán: trang checkout, webhook, payout, file đối soát | in-memory/H2 | | |
+| **payment-simulator** | 8090 | Giả lập cổng thanh toán: trang checkout, webhook, payout, file đối soát | trong bộ nhớ | | |
 
 ---
 

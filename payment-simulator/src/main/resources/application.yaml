@@ -1,0 +1,29 @@
+spring:
+  application:
+    name: payment-simulator
+  jackson:
+    deserialization:
+      # Mặc định Jackson đọc 1000.5 thành 1000.
+      accept-float-as-int: false
+      fail-on-unknown-properties: true
+  mvc:
+    problemdetails:
+      enabled: true
+server:
+  port: 8090
+simulator:
+  public-url: ${SIMULATOR_PUBLIC_URL:http://localhost:8090}
+  api-key: ${SIMULATOR_API_KEY}
+  webhook-url: ${WEBHOOK_URL}
+  webhook-secret: ${WEBHOOK_SECRET}
+  # Lỗi cố ý, mặc định tắt hết.
+  chaos:
+    failure-rate: ${SIMULATOR_FAILURE_RATE:0}
+    webhook-delay: ${SIMULATOR_WEBHOOK_DELAY_MS:0}ms
+    duplicate-webhook: ${SIMULATOR_DUPLICATE_WEBHOOK:false}
+    settlement-mismatch: ${SIMULATOR_SETTLEMENT_MISMATCH:false}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

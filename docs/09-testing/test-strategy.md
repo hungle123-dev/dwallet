@@ -98,7 +98,7 @@ flowchart TB
 ## 4. E2E scenarios (docker compose)
 
 1. **Happy journey:** đăng ký 2 user → đăng nhập → onboarding → KYC → nạp 500k → A chuyển 150k cho B → B rút 100k → kiểm tra số dư, sao kê, email (Mailpit API) và INV-5 → làm mới token, đăng xuất.
-2. **Withdrawal failure:** simulator `FAILURE_RATE=1.0` → rút tiền → số dư được hoàn.
+2. **Withdrawal failure:** `SIMULATOR_FAILURE_RATE=1.0` → rút tiền → số dư được hoàn.
 3. **Duplicate webhook:** `SIMULATOR_DUPLICATE_WEBHOOK=true` → chỉ cộng 1 lần.
 
 ## 5. Load test (k6)

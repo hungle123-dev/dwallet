@@ -24,6 +24,7 @@
         <module>wallet-service</module>
         <module>transaction-service</module>
         <module>notification-service</module>
+        <module>payment-simulator</module>
     </modules>
 
     <properties>
