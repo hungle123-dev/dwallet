@@ -30,8 +30,8 @@
 | tempo | `grafana/tempo` | 3200 | Từ M5 |
 | loki | `grafana/loki` | 3100 | Từ M5 |
 | grafana | `grafana/grafana` | 3000 | Từ M5. Provision sẵn datasource và dashboard |
-| api-gateway … notification-service | build từ source | 8080 | profile `apps`. Chỉ api-gateway mở cổng ra máy host |
-| payment-simulator | build từ source | 8090 | Từ M4 |
+| api-gateway … notification-service | build từ source | 8080 | profile `apps`. Trong nhóm này chỉ api-gateway mở cổng ra máy host |
+| payment-simulator | build từ source | 8090 | profile `apps`. Mở cổng ra máy host để người dùng vào trang thanh toán |
 
 > Ghi phiên bản image cụ thể (không dùng `latest`) trong `docker-compose.yml` để build lặp lại được.
 
@@ -41,7 +41,7 @@
 |---|---|
 | `common.yaml` trong module `common` | Cấu hình giống nhau ở mọi service: kiểm token, đọc JSON |
 | `application.yaml` của từng service | Cấu hình riêng của service đó |
-| Biến môi trường | Giá trị khác nhau theo môi trường, ví dụ: `WALLET_DB_URL`, `WALLET_DB_USER`, `WALLET_DB_PASSWORD`, `KEYCLOAK_ISSUER_URI`, `KEYCLOAK_JWKS_URI`, `KAFKA_BOOTSTRAP_SERVERS`, `USER_SERVICE_URL`, `WALLET_SERVICE_URL`, `TRANSACTION_SERVICE_URL`, `TRANSACTION_DB_URL`, `KEYCLOAK_TOKEN_URI`, `TRANSACTION_SERVICE_CLIENT_SECRET`, `USER_DB_URL`, `USER_DB_USER`, `USER_DB_PASSWORD`, `TRANSACTION_DB_USER`, `TRANSACTION_DB_PASSWORD`, `NOTIFICATION_DB_URL`, `NOTIFICATION_DB_USER`, `NOTIFICATION_DB_PASSWORD`, `SMTP_HOST`, `SMTP_PORT`, `SERVER_PORT`, `KYC_ENCRYPTION_KEY`, `KYC_HASH_KEY`; sẽ thêm `WEBHOOK_SECRET`, `BANK_ACCOUNT_ENCRYPTION_KEY`. Thiếu biến bắt buộc thì service dừng ngay lúc khởi động |
+| Biến môi trường | Giá trị khác nhau theo môi trường, ví dụ: `WALLET_DB_URL`, `WALLET_DB_USER`, `WALLET_DB_PASSWORD`, `KEYCLOAK_ISSUER_URI`, `KEYCLOAK_JWKS_URI`, `KAFKA_BOOTSTRAP_SERVERS`, `USER_SERVICE_URL`, `WALLET_SERVICE_URL`, `TRANSACTION_SERVICE_URL`, `TRANSACTION_DB_URL`, `KEYCLOAK_TOKEN_URI`, `TRANSACTION_SERVICE_CLIENT_SECRET`, `USER_DB_URL`, `USER_DB_USER`, `USER_DB_PASSWORD`, `TRANSACTION_DB_USER`, `TRANSACTION_DB_PASSWORD`, `NOTIFICATION_DB_URL`, `NOTIFICATION_DB_USER`, `NOTIFICATION_DB_PASSWORD`, `SMTP_HOST`, `SMTP_PORT`, `SERVER_PORT`, `KYC_ENCRYPTION_KEY`, `KYC_HASH_KEY`, `SIMULATOR_API_KEY`, `WEBHOOK_URL`, `WEBHOOK_SECRET`; sẽ thêm `BANK_ACCOUNT_ENCRYPTION_KEY`. Thiếu biến bắt buộc thì service dừng ngay lúc khởi động |
 | `.env` (gitignored) | Secret cho Docker Compose. Mẫu ở `.env.example`. Bản mới cần thêm secret thì chạy lại `scripts/init-env.sh`, giá trị cũ giữ nguyên |
 
 Hạn mức khai trong `application.yaml` của transaction-service:

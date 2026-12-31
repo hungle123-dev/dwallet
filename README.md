@@ -55,7 +55,7 @@ scripts/smoke-test.sh                                # kiểm mọi thứ đã c
 
 Xem email mà hệ thống gửi ở `http://localhost:8025`. Mailpit chỉ giữ lại để xem, không gửi đi đâu.
 
-Smoke test xác minh KYC cho `alice` và `bob`, chuyển 150.000 đ từ `alice` sang `bob` và đặt PIN của `alice` là `281947`. Muốn thêm tiền vào ví: `scripts/topup.sh alice 500000`.
+Smoke test xác minh KYC cho `alice` và `bob`, chuyển 150.000 đ từ `alice` sang `bob` và đặt PIN của `alice` là `281947`. Muốn thêm tiền vào ví: `scripts/topup.sh alice 500000`. Cổng thanh toán giả lập chạy ở cổng 8090, nhưng chưa nối với ví.
 
 Gọi thử bằng token của user mẫu (`alice`, `bob`), đổi `8080` nếu đã sửa `GATEWAY_PORT`:
 

@@ -129,6 +129,20 @@ if (( too_much <= 20000000 )); then
     expect 422 POST /api/v1/transfers '"code":"INVALID_FACE_CHECK"' "$alice" "$(large "$face")" "Idempotency-Key: $(new_key)"
 fi
 
+# Cổng thanh toán giả lập: tạo phiên, mở trang, trả tiền.
+simulator() {
+    BASE_URL="http://localhost:${SIMULATOR_PORT:-8090}" expect "$@"
+}
+reference="$(new_key)"
+api_key="X-Api-Key: $SIMULATOR_API_KEY"
+session="{\"reference\":\"$reference\",\"amount\":{\"amount\":500000,\"currency\":\"VND\"}}"
+simulator 401 POST /api/v1/checkout-sessions '' '' "$session"
+simulator 200 POST /api/v1/checkout-sessions '"status":"PENDING"' '' "$session" "$api_key"
+checkout="$(sed -E 's/.*"id":"([^"]+)".*/\1/' "$BODY")"
+simulator 200 GET "/checkout/$checkout" '500.000'
+simulator 302 POST "/checkout/$checkout/pay" ''
+simulator 200 GET "/api/v1/payments/$reference" '"status":"SUCCEEDED"' '' '' "$api_key"
+
 expect 404 POST /internal/postings '"code":"RESOURCE_NOT_FOUND"' "$service"
 
 docker compose --profile apps stop user-service &>/dev/null

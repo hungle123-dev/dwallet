@@ -341,8 +341,20 @@ payment-service cần bốn thao tác từ cổng thanh toán: tạo phiên than
 `ReconciliationJob` (01:00 VN) tải file settlement của simulator, so khớp theo `provider_ref` với `payments`, sinh `reconciliation_reports` + `reconciliation_items(MATCHED | MISSING_INTERNAL | MISSING_PROVIDER | AMOUNT_MISMATCH | STATUS_MISMATCH)`.
 
 ### 6.4 payment-simulator
-- `GET /checkout/{sessionId}`: trang HTML có nút **Pay** / **Fail**.
-- Cấu hình chaos: `SIMULATOR_FAILURE_RATE`, `SIMULATOR_WEBHOOK_DELAY_MS`, `SIMULATOR_DUPLICATE_WEBHOOK=true`, để test idempotency và độ trễ.
+
+Đóng vai hệ thống **bên ngoài**: không dùng module `common`, không có database, không biết gì về ví. Dữ liệu nằm trong bộ nhớ nên khởi động lại là mất, kể cả webhook chưa gửi được.
+
+- API ([API §4.7](../05-api/api-specification.md#47-api-của-payment-simulator)): tạo phiên thanh toán, chi hộ, hỏi trạng thái, file đối soát. Phải có khóa `X-Api-Key`.
+- `reference` do bên gọi đặt. Gửi lại cùng mã thì nhận kết quả cũ, không thu hay chi lần hai. Cùng mã mà khác số tiền thì `409`. Không so tài khoản nhận tiền, vì không lưu nó.
+- `GET /checkout/{sessionId}`: trang HTML có nút **Thanh toán** và **Thanh toán thất bại**. Bấm nhiều lần hay bấm cả hai thì chỉ lần đầu có tác dụng.
+- Kết quả thanh toán gửi qua webhook. Bên nhận không trả `200` thì gửi lại cùng `eventId` sau 1, 2, 4... giây, tối đa cách 1 phút, 14 lần trong khoảng 8 phút, mỗi lần ký lại. Chi hộ có kết quả ngay trong câu trả lời, không có webhook.
+
+| Lỗi cố ý | Tác dụng |
+|---|---|
+| `SIMULATOR_FAILURE_RATE=0.3` | 30% lệnh chi hộ thất bại với `BANK_ACCOUNT_INVALID` |
+| `SIMULATOR_WEBHOOK_DELAY_MS=60000` | Webhook tới trễ 1 phút |
+| `SIMULATOR_DUPLICATE_WEBHOOK=true` | Mỗi webhook gửi hai lần, cùng `eventId` |
+| `SIMULATOR_SETTLEMENT_MISMATCH=true` | Dòng đầu của file đối soát lệch 1.000 ₫ |
 
 ---
 

@@ -347,13 +347,45 @@ Caller gửi **lệnh nghiệp vụ**, không gửi bút toán. wallet-service t
 ### 4.6 Webhook `POST /api/v1/payments/webhooks/simulator`
 
 ```http
-X-Signature: t=1766392200,v1=5257a869e7ecebeda32affa62cdca3fa51cad7e77a0e56ff536d0ce8e108d8bd
+X-Signature: t=1797928200,v1=3154b4714185af07b8049dffb065662dba58b1445b129c0ee0680e2d6ef75811
 Content-Type: application/json
 
-{ "eventId": "evt_123", "type": "payment.succeeded", "sessionId": "sess_9f8e7d",
-  "providerRef": "SIM-20261222-0001", "amount": 500000, "currency": "VND" }
+{"eventId":"evt_123","type":"payment.succeeded","sessionId":"sess_9f8e7d","providerRef":"SIM-20261222-1b9c04f7a2e5","amount":500000,"currency":"VND","completedAt":"2026-12-22T08:29:58Z"}
 ```
-`v1 = HMAC-SHA256(webhookSecret, "{t}.{rawBody}")`. Từ chối nếu `|now − t| > 300s`.
+`v1 = HMAC-SHA256(webhookSecret, "{t}.{rawBody}")`, viết dạng hex; ví dụ trên ký bằng khóa `example-webhook-secret`. Từ chối nếu `|now − t| > 300s`. `type` là `payment.succeeded` hoặc `payment.failed`; thất bại thì có thêm `failureReason`. `completedAt` là giờ cổng thanh toán ghi nhận, quyết định giao dịch nằm ở file đối soát của ngày nào. Webhook có thể tới muộn hơn giờ này nhiều.
+
+### 4.7 API của payment-simulator
+
+Cổng 8090, header `X-Api-Key` bắt buộc. payment-service gọi; người dùng chỉ mở `checkoutUrl`.
+
+| Method | Path | Mô tả |
+|---|---|---|
+| POST | `/api/v1/checkout-sessions` | `{ reference, amount }` → phiên thanh toán `PENDING`, có `checkoutUrl` |
+| POST | `/api/v1/payouts` | `{ reference, amount, bankAccount: { bankCode, accountNumber, accountName } }` → `SUCCEEDED` hoặc `FAILED` ngay |
+| GET | `/api/v1/payments/{reference}` | Trạng thái của phiên thanh toán hoặc lệnh chi hộ |
+| GET | `/api/v1/settlements/{date}` | File CSV các giao dịch có kết quả trong ngày đó, giờ Việt Nam |
+
+`reference` dài tối đa 64 ký tự, gồm chữ, số và `-`. Ba đường đầu trả cùng một dạng:
+
+```json
+{
+  "id": "sess_9f8e7d",
+  "reference": "0193f2a4-8d00-7f11-a1b2-c3d4e5f60718",
+  "providerRef": "SIM-20261222-1b9c04f7a2e5",
+  "direction": "PAYIN",
+  "amount": { "amount": 500000, "currency": "VND" },
+  "status": "PENDING",
+  "checkoutUrl": "http://localhost:8090/checkout/sess_9f8e7d",
+  "createdAt": "2026-12-22T08:30:00Z"
+}
+```
+
+Có kết quả thì thêm `completedAt`, thất bại thì thêm `failureReason`. File đối soát:
+
+```csv
+provider_ref,reference,direction,amount,currency,status,completed_at
+SIM-20261222-1b9c04f7a2e5,0193f2a4-8d00-7f11-a1b2-c3d4e5f60718,PAYIN,500000,VND,SUCCEEDED,2026-12-22T08:31:00Z
+```
 
 ---
 
