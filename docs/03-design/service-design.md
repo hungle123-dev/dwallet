@@ -329,13 +329,23 @@ Tất cả chạy cùng transaction với lúc tạo giao dịch: vượt hạn 
 
 ### 6.1 Tích hợp cổng thanh toán
 
-payment-service cần bốn thao tác từ cổng thanh toán: tạo phiên thanh toán (nạp), gửi lệnh chi hộ (rút), kiểm chữ ký webhook, và lấy file đối soát theo ngày. Bản đầu tiên làm việc với payment-simulator ([ADR-0010](../07-adr/0010-payment-simulator.md)).
+payment-service cần bốn thao tác từ cổng thanh toán: tạo phiên thanh toán (nạp), gửi lệnh chi hộ (rút), kiểm chữ ký webhook, và lấy file đối soát theo ngày. Hiện đã có phần nạp: tạo phiên và nhận webhook. Bản đầu tiên làm việc với payment-simulator ([ADR-0010](../07-adr/0010-payment-simulator.md)).
+
+**Tạo phiên.** Lưu khoản thu (`CREATED`) trước, gọi cổng thanh toán ngoài transaction với mã là `transactionId`, rồi lưu mã phiên và chuyển `PENDING`. Cổng không trả lời thì giữ `CREATED` và trả `503`; gửi lại cùng giao dịch thì nhận đúng phiên đó. payment-service không tự gọi lại, vì bên gọi đã gửi lại. Lời gọi có thời gian chờ 2 giây và circuit breaker như ở §4.
 
 ### 6.2 Webhook
 1. Nhận raw body (không deserialize trước), kiểm header `X-Signature` (HMAC-SHA256 trên thời điểm gửi và body, [API §4.6](../05-api/api-specification.md#46-webhook-post-apiv1paymentswebhookssimulator)). Lệch quá 5 phút thì từ chối, để chống gửi lại.
 2. Lưu `webhook_events(provider_event_id UNIQUE, raw_payload)`. Event trùng thì trả `200` ngay.
-3. Cập nhật `payments.status` và outbox `PaymentSucceeded` / `PaymentFailed`, **trong cùng một transaction**.
+3. Khóa khoản thu, cập nhật `payments.status` và outbox `PaymentSucceeded` / `PaymentFailed`, **trong cùng một transaction** với bước 2.
 4. Trả `200` nhanh (< 1s). Xử lý nặng làm sau bất đồng bộ.
+
+| Trường hợp | Xử lý |
+|---|---|
+| Chưa biết mã phiên | `404` và rollback cả `webhook_events`. Webhook có thể tới trước khi lưu xong mã phiên; giữ dòng đó lại thì lần gửi sau bị coi là trùng và mất khoản tiền |
+| Sai số tiền | Lưu webhook, trả `200`, khoản thu giữ `PENDING`, log `ERROR` để người xử lý. Không phát event. Job vẫn hỏi cổng theo lịch dưới đây và báo lại nếu còn sai |
+| Đã có kết quả | Giữ kết quả đầu tiên. Kết quả mới trái ngược thì log `ERROR` |
+
+**Webhook bị mất.** Cổng chỉ gửi lại trong khoảng 8 phút. Job mỗi phút hỏi trạng thái của khoản thu chờ quá 5 phút, rồi giãn dần: 10, 20, 40 phút... và lần cuối 24 giờ sau khi mở phiên. Cổng không trả lời thì 5 phút sau hỏi lại, không giới hạn số lần, vì chưa biết người dùng đã trả tiền hay chưa. Ngừng hỏi rồi mà webhook tới thì vẫn ghi nhận. Mất cả webhook thì đối soát phát hiện.
 
 ### 6.3 Đối soát (FR-REC-01)
 `ReconciliationJob` (01:00 VN) tải file settlement của simulator, so khớp theo `provider_ref` với `payments`, sinh `reconciliation_reports` + `reconciliation_items(MATCHED | MISSING_INTERNAL | MISSING_PROVIDER | AMOUNT_MISMATCH | STATUS_MISMATCH)`.

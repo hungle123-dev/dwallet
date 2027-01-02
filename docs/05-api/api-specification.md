@@ -142,7 +142,7 @@ Hiện các service chưa trả `type`, `traceId` và `errors`.
 
 | `code` | HTTP | Ý nghĩa |
 |---|---|---|
-| `UNAUTHENTICATED` | 401 | Thiếu token, hoặc token sai hay hết hạn |
+| `UNAUTHENTICATED` | 401 | Thiếu token, token sai hay hết hạn, hoặc chữ ký webhook sai |
 | `ACCESS_DENIED` | 403 | Token đúng nhưng không có role cần thiết |
 | `VALIDATION_ERROR` | 400 | Dữ liệu không hợp lệ (chi tiết nằm trong `detail`) |
 | `IDEMPOTENCY_KEY_MISSING` | 400 | Thiếu header `Idempotency-Key` |
@@ -353,6 +353,16 @@ Content-Type: application/json
 {"eventId":"evt_123","type":"payment.succeeded","sessionId":"sess_9f8e7d","providerRef":"SIM-20261222-1b9c04f7a2e5","amount":500000,"currency":"VND","completedAt":"2026-12-22T08:29:58Z"}
 ```
 `v1 = HMAC-SHA256(webhookSecret, "{t}.{rawBody}")`, viết dạng hex; ví dụ trên ký bằng khóa `example-webhook-secret`. Từ chối nếu `|now − t| > 300s`. `type` là `payment.succeeded` hoặc `payment.failed`; thất bại thì có thêm `failureReason`. `completedAt` là giờ cổng thanh toán ghi nhận, quyết định giao dịch nằm ở file đối soát của ngày nào. Webhook có thể tới muộn hơn giờ này nhiều.
+
+| Trả về | Khi nào |
+|---|---|
+| `200` | Đã ghi nhận, kể cả webhook trùng và webhook sai số tiền (chờ người xử lý) |
+| `400` | Chữ ký đúng nhưng nội dung không đọc được |
+| `401` | Thiếu hoặc sai chữ ký, hoặc chữ ký quá cũ |
+| `404` | Chưa biết `sessionId`. Gửi lại sau |
+| `503` | Database chưa sẵn sàng. Gửi lại sau |
+
+`POST /internal/payments` nhận `{ transactionId, amount }`, tối đa 1.000.000.000.000 ₫ như cổng thanh toán, trả `200` với `{ paymentId, checkoutUrl }`. Gửi lại cùng giao dịch thì nhận cùng phiên; khác số tiền thì `422 IDEMPOTENCY_KEY_REUSED`; cổng thanh toán không trả lời thì `503`, gửi lại đúng request đó.
 
 ### 4.7 API của payment-simulator
 

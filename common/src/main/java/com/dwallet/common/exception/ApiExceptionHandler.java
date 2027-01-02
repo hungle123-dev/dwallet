@@ -93,6 +93,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     private String codeOf(HttpStatusCode status) {
         return switch (status.value()) {
+            case 401 -> "UNAUTHENTICATED";
             case 404 -> "RESOURCE_NOT_FOUND";
             case 405, 406, 415 -> "REQUEST_NOT_SUPPORTED";
             default -> status.is4xxClientError() ? "VALIDATION_ERROR" : "INTERNAL_ERROR";

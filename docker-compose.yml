@@ -174,6 +174,29 @@ services:
       <<: *app-healthcheck
       test: wget -qO- http://127.0.0.1:8083/actuator/health/readiness
 
+  payment-service:
+    <<: *app
+    build: payment-service
+    environment:
+      <<: *keycloak-env
+      PAYMENT_DB_URL: jdbc:postgresql://postgres:5432/payment_db
+      PAYMENT_DB_USER: payment_db
+      PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      SIMULATOR_URL: http://payment-simulator:8090
+      SIMULATOR_API_KEY: ${SIMULATOR_API_KEY:?run scripts/init-env.sh}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:?run scripts/init-env.sh}
+    depends_on:
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    healthcheck:
+      <<: *app-healthcheck
+      test: wget -qO- http://127.0.0.1:8084/actuator/health/readiness
+
   notification-service:
     <<: *app
     build: notification-service
@@ -196,7 +219,7 @@ services:
       <<: *app-healthcheck
       test: wget -qO- http://127.0.0.1:8085/actuator/health/readiness
 
-  # Đóng vai cổng thanh toán bên ngoài, nên gọi vào hệ thống qua gateway. payment-service chưa có nên webhook chưa ai nhận.
+  # Đóng vai cổng thanh toán bên ngoài, nên gọi vào hệ thống qua gateway.
   payment-simulator:
     <<: *app
     build: payment-simulator
@@ -223,6 +246,7 @@ services:
       USER_SERVICE_URL: http://user-service:8081
       WALLET_SERVICE_URL: http://wallet-service:8082
       TRANSACTION_SERVICE_URL: http://transaction-service:8083
+      PAYMENT_SERVICE_URL: http://payment-service:8084
     ports:
       - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
     depends_on:
@@ -231,6 +255,8 @@ services:
       wallet-service:
         condition: service_healthy
       transaction-service:
+        condition: service_healthy
+      payment-service:
         condition: service_healthy
     healthcheck:
       <<: *app-healthcheck

@@ -40,6 +40,8 @@ class ApplicationIT {
 
     private static HttpServer transactionService;
 
+    private static HttpServer paymentService;
+
     @LocalServerPort
     private int port;
 
@@ -51,6 +53,7 @@ class ApplicationIT {
         userService = startService("user-service");
         walletService = startService("wallet-service");
         transactionService = startService("transaction-service");
+        paymentService = startService("payment-service");
     }
 
     @AfterAll
@@ -58,6 +61,7 @@ class ApplicationIT {
         userService.stop(0);
         walletService.stop(0);
         transactionService.stop(0);
+        paymentService.stop(0);
     }
 
     @DynamicPropertySource
@@ -65,6 +69,7 @@ class ApplicationIT {
         registry.add("USER_SERVICE_URL", () -> urlOf(userService));
         registry.add("WALLET_SERVICE_URL", () -> urlOf(walletService));
         registry.add("TRANSACTION_SERVICE_URL", () -> urlOf(transactionService));
+        registry.add("PAYMENT_SERVICE_URL", () -> urlOf(paymentService));
         registry.add("KEYCLOAK_ISSUER_URI", () -> "http://localhost/realms/test");
         registry.add("KEYCLOAK_JWKS_URI", () -> "http://localhost/realms/test/certs");
     }
@@ -106,6 +111,22 @@ class ApplicationIT {
                 .then()
                 .statusCode(401)
                 .body("code", equalTo("UNAUTHENTICATED"));
+    }
+
+    //cổng thanh toán không có token, payment-service tự kiểm chữ ký
+    @Test
+    void shouldForwardWebhookWithoutToken() {
+        RestAssured
+                .post("/api/v1/payments/webhooks/simulator")
+                .then()
+                .statusCode(200)
+                .body("service", equalTo("payment-service"));
+    }
+
+    @Test
+    void shouldRequireTokenForOtherPaymentRequests() {
+        RestAssured.get("/api/v1/payments/webhooks/simulator").then().statusCode(401);
+        RestAssured.post("/api/v1/payments").then().statusCode(401);
     }
 
     @Test

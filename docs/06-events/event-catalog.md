@@ -57,7 +57,7 @@ public record EventEnvelope<T>(
 
 ## 3. Danh sách topic
 
-> Hiện mới có `user.events.v1` và `transaction.events.v1` (`TransactionCompleted`, `TransactionFailed`), cùng các topic `.retry-*` và `.dlt` của chúng. Các topic và event còn lại là thiết kế cho milestone sau.
+> Hiện mới có `user.events.v1` và `transaction.events.v1` (`TransactionCompleted`, `TransactionFailed`), cùng các topic `.retry-*` và `.dlt` của chúng; `payment.events.v1` (`PaymentSucceeded`, `PaymentFailed`) đã được gửi nhưng chưa có bên nhận. Các topic và event còn lại là thiết kế cho milestone sau.
 
 | Topic | Producer | Consumers | Key | Partitions | Retention |
 |---|---|---|---|---|---|

@@ -7,7 +7,7 @@
 
 Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mục tiêu và điều kiện hoàn thành của từng milestone nằm ở [Roadmap](roadmap.md). Xong việc nào thì đánh dấu việc đó trong cùng Pull Request.
 
-**Việc tiếp theo:** M4, payment-service.
+**Việc tiếp theo:** M4, sổ cái nhận lệnh qua Kafka.
 
 ---
 
@@ -63,16 +63,19 @@ Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mụ
 - [x] Sổ cái: ghi `TOPUP_CREDIT`
 - [x] Sổ cái: giữ tiền, hoàn tiền, quyết toán lần rút và phí
 - [x] payment-simulator
-- [ ] payment-service: tạo phiên thanh toán, nhận webhook có chữ ký (FR-TOP-02)
+- [x] payment-service: tạo phiên thanh toán, nhận webhook có chữ ký (FR-TOP-02)
+- [ ] Sổ cái: nhận lệnh cộng tiền, quyết toán và hoàn tiền qua Kafka
+- [ ] transaction-service: chuẩn bị cho giao dịch nạp và rút (loại, trạng thái, inbox)
 - [ ] Luồng nạp tiền, gồm cả hết hạn và thanh toán đến muộn (FR-TOP-01, FR-TOP-03, FR-TOP-04)
 - [x] KYC giả lập (FR-USR-04), gửi email kết quả; mỗi service có DLT riêng
 - [x] Chưa KYC thì không chuyển được tiền; thêm hạn mức tháng (BR-04, BR-13)
 - [x] Xác thực khuôn mặt giả lập khi giao dịch vượt ngưỡng (FR-USR-06, BR-14)
-- [ ] Luồng rút tiền, hoàn tiền khi chi hộ thất bại (FR-WDR-01..04)
-- [ ] Job khôi phục giao dịch nạp và rút bị treo (FR-REC-03)
+- [ ] payment-service: chi hộ, gửi lại khi cổng thanh toán không trả lời
+- [ ] Luồng rút tiền, hoàn tiền khi chi hộ thất bại; khôi phục giao dịch nạp và rút bị treo (FR-WDR-01..04, FR-REC-03)
 - [ ] Job kiểm bất biến sổ cái (FR-REC-02)
 - [ ] Đối soát hằng ngày (FR-REC-01)
-- [ ] Admin: khóa ví, tìm giao dịch, đảo giao dịch, audit log (FR-WAL-03, FR-ADM-01..03)
+- [ ] Admin: khóa ví, audit log (FR-WAL-03, FR-ADM-03)
+- [ ] Admin: tìm và đảo giao dịch (FR-ADM-01, FR-ADM-02)
 
 ## M5: Hardening
 
