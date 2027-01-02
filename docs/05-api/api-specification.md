@@ -354,7 +354,9 @@ Content-Type: application/json
 | `404` | Chưa biết `sessionId`. Gửi lại sau |
 | `503` | Database chưa sẵn sàng. Gửi lại sau |
 
-`POST /internal/payments` nhận `{ transactionId, amount }`, tối đa 1.000.000.000.000 ₫ như cổng thanh toán, trả `200` với `{ paymentId, checkoutUrl }`. Gửi lại cùng giao dịch thì nhận cùng phiên; khác số tiền thì `422 IDEMPOTENCY_KEY_REUSED`; cổng thanh toán không trả lời thì `503`, gửi lại đúng request đó.
+#### Mở phiên `POST /internal/payments`
+
+Nhận `{ transactionId, amount }`, tối đa 1.000.000.000.000 ₫ như cổng thanh toán, trả `200` với `{ paymentId, checkoutUrl }`. Gửi lại cùng giao dịch thì nhận cùng phiên; khác số tiền thì `422 IDEMPOTENCY_KEY_REUSED`; cổng thanh toán không trả lời thì `503`, gửi lại đúng request đó.
 
 ### 4.7 API của payment-simulator
 

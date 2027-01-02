@@ -1,6 +1,8 @@
 package com.dwallet.payment.infrastructure.adapter.job;
 
 import com.dwallet.payment.AbstractIT;
+import com.dwallet.payment.application.domain.model.Currency;
+import com.dwallet.payment.application.domain.model.PaymentResult;
 import com.dwallet.payment.application.domain.service.PaymentRecorder;
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
 import org.junit.jupiter.api.BeforeEach;
@@ -122,18 +124,19 @@ class PaymentCheckIT extends AbstractIT {
 
         assertEquals("PENDING", status());
         assertEquals(List.of(), events());
-        assertTrue(nextCheckAt().isAfter(Instant.now()));
+        assertTrue(nextCheckAt().isAfter(Instant.now().plus(Duration.ofMinutes(55))));
     }
 
     @Test
     void shouldRecordOnceWhenWebhookAndChecksComeTogether() throws Exception {
-        simulatorReports(okJson(payment("SUCCEEDED", 500_000)));
-        waitedFor(Duration.ofMinutes(6));
+        var id = paymentId();
+        var result = new PaymentResult(true, 500_000, Currency.VND, null, Instant.parse("2026-12-22T08:29:58Z"));
 
         var turn = new AtomicInteger();
         runTogether(() -> {
             if (turn.getAndIncrement() % 2 == 0) {
-                paymentService.checkPending();
+                //không gọi checkPending, vì nó chỉ ghi log khi lỗi nên test không biết
+                recorder.finish(id, result);
             } else {
                 deliver(webhook("evt_" + UUID.randomUUID(), "payment.succeeded", 500_000)).statusCode(200);
             }
@@ -148,14 +151,18 @@ class PaymentCheckIT extends AbstractIT {
     @Test
     void shouldNotPlanCheckForFinishedPayment() {
         deliver(webhook("evt_" + UUID.randomUUID(), "payment.succeeded", 500_000)).statusCode(200);
-        var id = jdbcTemplate.queryForObject(
-                "SELECT id FROM payments WHERE transaction_id = ?", UUID.class, transactionId);
+        var id = paymentId();
 
         recorder.planNextCheck(id);
         recorder.retryCheck(id);
 
         assertEquals("SUCCEEDED", status());
         assertNull(nextCheckAt());
+    }
+
+    private UUID paymentId() {
+        return jdbcTemplate.queryForObject(
+                "SELECT id FROM payments WHERE transaction_id = ?", UUID.class, transactionId);
     }
 
     private void simulatorReports(ResponseDefinitionBuilder response) {

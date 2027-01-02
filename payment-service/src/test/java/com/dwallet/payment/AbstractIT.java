@@ -40,6 +40,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options;
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
@@ -101,9 +102,9 @@ public abstract class AbstractIT {
         registry.add("SIMULATOR_URL", SIMULATOR::baseUrl);
         registry.add("SIMULATOR_API_KEY", () -> API_KEY);
         registry.add("WEBHOOK_SECRET", () -> WEBHOOK_SECRET);
-        //test song song xếp hàng chờ khóa, máy CI chậm thì 1 giây không đủ
+        //test song song xếp hàng chờ khóa, máy CI chậm thì 1 giây không đủ; lâu quá thì test chờ khóa phải đợi theo
         registry.add("spring.datasource.hikari.connection-timeout", () -> 30_000);
-        registry.add("spring.datasource.hikari.connection-init-sql", () -> "SET lock_timeout = '30s'");
+        registry.add("spring.datasource.hikari.connection-init-sql", () -> "SET lock_timeout = '5s'");
     }
 
     @BeforeEach
@@ -114,7 +115,7 @@ public abstract class AbstractIT {
         circuitBreaker.reset();
         simulatorOpens(okJson(session()));
 
-        //token in tests is the role
+        //token trong test chính là role
         when(jwtDecoder.decode(anyString())).thenAnswer(invocation -> Jwt
                 .withTokenValue(invocation.getArgument(0))
                 .header("alg", "none")
@@ -198,7 +199,7 @@ public abstract class AbstractIT {
             }
             var results = new ArrayList<T>();
             for (var future : futures) {
-                results.add(future.get());
+                results.add(future.get(30, SECONDS));
             }
             return results;
         }
