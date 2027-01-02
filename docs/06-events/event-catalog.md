@@ -57,7 +57,7 @@ public record EventEnvelope<T>(
 
 ## 3. Danh sách topic
 
-> Hiện mới có `user.events.v1` và `transaction.events.v1` (`TransactionCompleted`, `TransactionFailed`), cùng các topic `.retry-*` và `.dlt` của chúng; `payment.events.v1` (`PaymentSucceeded`, `PaymentFailed`) đã được gửi nhưng chưa có bên nhận. Các topic và event còn lại là thiết kế cho milestone sau.
+> Hiện mới có `user.events.v1` và `transaction.events.v1` (`TransactionCompleted`, `TransactionFailed`), cùng các topic `.retry-*` và `.dlt` của chúng; `payment.events.v1` (`PaymentSucceeded`, `PaymentFailed`) và `wallet.events.v1` (`WalletPostingCompleted`, `WalletPostingRejected`) đã được gửi nhưng chưa có bên nhận; `wallet.commands.v1` đã có bên nhận nhưng chưa có bên gửi. Các topic và event còn lại là thiết kế cho milestone sau.
 
 | Topic | Producer | Consumers | Key | Partitions | Retention |
 |---|---|---|---|---|---|
@@ -86,8 +86,8 @@ public record EventEnvelope<T>(
 | eventType | Khi nào | Payload |
 |---|---|---|
 | `WalletCreated` | Tạo ví | `{ walletId, ownerId, currency }` |
-| `WalletPostingCompleted` | Ghi sổ thành công | `{ ledgerTransactionId, referenceId, postingType, entries: [{accountId, direction, amount, balanceAfter}] }` |
-| `WalletPostingRejected` | Lệnh ghi sổ (Kafka command) bị từ chối | `{ referenceId, postingType, code }`, `code` theo từng command ở §4.3 |
+| `WalletPostingCompleted` | Lệnh ghi sổ nhận qua Kafka đã được ghi, lần này hoặc từ trước | `{ ledgerTransactionId, referenceId, postingType }` |
+| `WalletPostingRejected` | Lệnh ghi sổ nhận qua Kafka bị từ chối. Lệnh này không ghi thêm gì, nhưng mã đó có thể đã có bút toán từ trước, ví dụ `IDEMPOTENCY_KEY_REUSED` | `{ referenceId, postingType, code }`, `code` theo từng command ở §4.3 |
 | `WalletStatusChanged` | Admin khóa/mở ví | `{ walletId, oldStatus, newStatus, reason }` |
 
 ### 4.3 `wallet.commands.v1`
@@ -104,12 +104,16 @@ Các trường mang cùng nghĩa với lệnh REST ([API §4.5](../05-api/api-sp
 
 | Command | `code` có thể có |
 |---|---|
-| `CreditWallet` | `VALIDATION_ERROR`, `IDEMPOTENCY_KEY_REUSED`. `WALLET_NOT_FOUND` là tạm thời (ví đang được tạo): consumer gửi lại theo retry topic thay vì phát `Rejected`, vì tiền nạp đã thu (BR-10) |
+| `CreditWallet` | `VALIDATION_ERROR`, `IDEMPOTENCY_KEY_REUSED`. Không có `WALLET_NOT_FOUND`: tiền nạp đã thu (BR-10) và ví có thể đang được tạo, nên lệnh được thử lại 3 lần rồi vào DLT. Ví có rồi thì gửi lại từ DLT |
 | `SettleWithdrawal`, `ReleaseFunds` | `INVALID_STATE_TRANSITION` (chưa giữ tiền, hoặc đã kết thúc theo hướng kia), `VALIDATION_ERROR` (khác ví, số tiền hoặc phí của HOLD), `WALLET_NOT_FOUND` (đã giữ tiền thì chắc chắn có ví, nên đây là lệnh sai, không gửi lại) |
 
 `SettleWithdrawal` và `ReleaseFunds` phải mang đúng `amount` và `fee` như lúc giữ tiền (`WITHDRAW_HOLD`): wallet-service đối chiếu với bản HOLD và từ chối nếu lệch hoặc nếu lần rút đã kết thúc (SDD §3.2, INV-8).
 
 Phản hồi của command: `WalletPostingCompleted` hoặc `WalletPostingRejected` trên `wallet.events.v1`, cùng `correlationId`.
+
+- Lệnh gọi bằng REST đã có câu trả lời ngay nên không phát hai event này.
+- Nhận lại đúng message cũ (cùng `eventId`) thì bỏ qua. Phát lại lệnh bằng `eventId` mới thì không ghi sổ lần hai nhưng vẫn được trả lời, nên bên gửi bị mất câu trả lời chỉ cần phát lại.
+- Lệnh lạ hoặc thiếu trường thì vào DLT và không có câu trả lời.
 
 ### 4.4 `transaction.events.v1`
 

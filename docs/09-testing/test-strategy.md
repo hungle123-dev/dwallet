@@ -87,6 +87,9 @@ flowchart TB
 | TC-MSG-04 | Consumer ném exception liên tục | Message vào DLT sau 3 lần retry |
 | TC-MSG-05 | Event giao dịch tới hai lần, hoặc gửi được một người rồi lỗi | Mỗi người nhận đúng 1 email |
 | TC-MSG-06 | Máy chủ email lỗi liên tục, sau đó gửi lại event từ DLT | Event vào DLT sau 3 lần retry, event khác không bị chặn. Gửi lại thì chỉ người chưa nhận được email |
+| TC-MSG-07 | Lệnh ghi sổ qua Kafka tới hai lần, hoặc được phát lại bằng event mới | Ghi sổ 1 lần. Phát lại thì vẫn có câu trả lời |
+| TC-MSG-08 | Lệnh ghi sổ qua Kafka bị từ chối | Có `WalletPostingRejected`, không ghi thêm bút toán, lệnh sau trên cùng partition vẫn chạy |
+| TC-MSG-09 | Ghi sổ được nhưng không lưu được câu trả lời | Không có bút toán nào; lần thử lại ghi đúng 1 lần |
 
 ### 3.5 Security
 | ID | Kịch bản | Kỳ vọng |
@@ -162,6 +165,6 @@ Sau load test: chạy job kiểm bất biến, kết quả phải bằng 0 vi ph
 | FR-REC-03 | TC-TRX-05 |
 | FR-TXN-01, FR-TXN-02 | Integration test, TC-SEC-01 |
 | NFR-CONS-01 | TC-CON-01..04, chaos test |
-| NFR-REL-01 | TC-MSG-01..03 |
+| NFR-REL-01 | TC-MSG-01..03, TC-MSG-07..09 |
 | NFR-PERF-01 | k6 (mục 5) |
 | NFR-SEC-02 | TC-SEC-05 |

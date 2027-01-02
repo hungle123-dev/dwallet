@@ -131,6 +131,11 @@ Toàn bộ chạy trong **một** DB transaction:
 
 Chờ khóa quá lâu, bị deadlock hoặc mất kết nối database thì trả `503 DEPENDENCY_UNAVAILABLE`; bên gọi gửi lại đúng lệnh đó và không bị ghi hai lần. Lệnh bị từ chối vì lý do nghiệp vụ cũng không ghi bút toán nào.
 
+**Lệnh nhận qua Kafka** (`CreditWallet`, `SettleWithdrawal`, `ReleaseFunds`) đi cùng các bước trên và được trả lời bằng event ([Event Catalog §4.3](../06-events/event-catalog.md#43-walletcommandsv1)).
+
+- Ghi inbox, ghi sổ và ghi câu trả lời vào outbox nằm trong một transaction. Không thể có bút toán mà thiếu câu trả lời.
+- Lệnh bị từ chối thì transaction đó rollback. Inbox và `WalletPostingRejected` được ghi trong transaction **mới**, nên lệnh sai không bị thử lại mãi và không chặn lệnh sau.
+
 ### 3.5 Tạo ví
 
 - Luồng: onboarding ở user-service → event `UserRegistered` → wallet-service tạo ví VND, `ACTIVE`, số dư 0.

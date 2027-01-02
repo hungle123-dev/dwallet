@@ -7,7 +7,7 @@
 
 Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mục tiêu và điều kiện hoàn thành của từng milestone nằm ở [Roadmap](roadmap.md). Xong việc nào thì đánh dấu việc đó trong cùng Pull Request.
 
-**Việc tiếp theo:** M4, sổ cái nhận lệnh qua Kafka.
+**Việc tiếp theo:** M4, chuẩn bị transaction-service cho giao dịch nạp và rút.
 
 ---
 
@@ -64,7 +64,7 @@ Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mụ
 - [x] Sổ cái: giữ tiền, hoàn tiền, quyết toán lần rút và phí
 - [x] payment-simulator
 - [x] payment-service: tạo phiên thanh toán, nhận webhook có chữ ký (FR-TOP-02)
-- [ ] Sổ cái: nhận lệnh cộng tiền, quyết toán và hoàn tiền qua Kafka
+- [x] Sổ cái: nhận lệnh cộng tiền, quyết toán và hoàn tiền qua Kafka
 - [ ] transaction-service: chuẩn bị cho giao dịch nạp và rút (loại, trạng thái, inbox)
 - [ ] Luồng nạp tiền, gồm cả hết hạn và thanh toán đến muộn (FR-TOP-01, FR-TOP-03, FR-TOP-04)
 - [x] KYC giả lập (FR-USR-04), gửi email kết quả; mỗi service có DLT riêng

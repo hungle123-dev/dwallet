@@ -8,11 +8,16 @@ import com.dwallet.wallet.application.domain.service.PostingService;
 import com.dwallet.wallet.application.domain.service.WalletService;
 import io.restassured.RestAssured;
 import io.restassured.specification.RequestSpecification;
+import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtException;
@@ -22,16 +27,21 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
+import java.util.stream.IntStream;
+import java.util.stream.StreamSupport;
 
 import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
@@ -47,6 +57,8 @@ public abstract class AbstractIT {
         POSTGRES.start();
         KAFKA.start();
     }
+
+    protected static final Duration TIMEOUT = Duration.ofSeconds(30);
 
     protected static final String TOKEN_WHEN_KEYCLOAK_IS_DOWN = "keycloak-is-down";
 
@@ -64,6 +76,9 @@ public abstract class AbstractIT {
 
     @Autowired
     protected JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private KafkaTemplate<String, String> kafkaTemplate;
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
@@ -131,6 +146,59 @@ public abstract class AbstractIT {
 
     protected void lockWallet(Account wallet) {
         jdbcTemplate.update("UPDATE accounts SET status = 'LOCKED' WHERE id = ?", wallet.getId());
+    }
+
+    protected void send(String topic, UUID key, String message) {
+        kafkaTemplate.send(topic, key.toString(), message).join();
+    }
+
+    protected void awaitDeadLetter(String topic, UUID key) {
+        awaitMessage(topic + ".wallet-service.dlt", 1, key);
+    }
+
+    protected String awaitMessage(String topic, int partitionCount, UUID key) {
+        var config = Map.<String, Object>of(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers());
+        try (var consumer = new KafkaConsumer<>(config, new StringDeserializer(), new StringDeserializer())) {
+            var partitions = IntStream.range(0, partitionCount)
+                    .mapToObj(partition -> new TopicPartition(topic, partition))
+                    .toList();
+            consumer.assign(partitions);
+            consumer.seekToBeginning(partitions);
+            return await().pollInSameThread().atMost(TIMEOUT).until(
+                    () -> StreamSupport.stream(consumer.poll(Duration.ofMillis(500)).spliterator(), false)
+                            .filter(message -> key.toString().equals(message.key()))
+                            .findFirst(),
+                    Optional::isPresent).orElseThrow().value();
+        }
+    }
+
+    //thêm dòng có id này thì database báo lỗi; sequence đếm số lần thử vì không bị rollback
+    protected void failInsert(String table, String column, UUID id, String errorCode) {
+        jdbcTemplate.execute("DROP SEQUENCE IF EXISTS insert_attempts");
+        jdbcTemplate.execute("CREATE SEQUENCE insert_attempts");
+        jdbcTemplate.execute("""
+                CREATE OR REPLACE FUNCTION fail_insert() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN
+                    PERFORM nextval('insert_attempts');
+                    RAISE EXCEPTION 'failure made by test' USING ERRCODE = TG_ARGV[0];
+                END;
+                $$
+                """);
+        jdbcTemplate.execute("""
+                CREATE TRIGGER fail_insert BEFORE INSERT ON %s
+                FOR EACH ROW WHEN (NEW.%s = '%s') EXECUTE FUNCTION fail_insert('%s')
+                """.formatted(table, column, id, errorCode));
+    }
+
+    protected long insertAttempts() {
+        return jdbcTemplate.queryForObject(
+                "SELECT CASE WHEN is_called THEN last_value ELSE 0 END FROM insert_attempts", Long.class);
+    }
+
+    protected void allowInserts() {
+        for (var table : List.of("accounts", "processed_events", "outbox")) {
+            jdbcTemplate.execute("DROP TRIGGER IF EXISTS fail_insert ON " + table);
+        }
     }
 
     //each outcome is the result of the task, or the exception if it was rejected
