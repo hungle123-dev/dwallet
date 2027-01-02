@@ -1,0 +1,109 @@
+openapi: 3.0.0
+info:
+  version: 1.0.0
+  title: Payment API
+  description: Talks to the payment provider
+tags:
+  - name: payments
+  - name: webhooks
+paths:
+  /internal/payments:
+    post:
+      operationId: openCheckout
+      description: Opens a page where the user can pay. Sending the same request again returns the same page
+      tags:
+        - payments
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/checkoutRequestDTO'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/checkoutDTO'
+        '400':
+          description: Bad request
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Not allowed for this role
+        '422':
+          description: The transaction already has a payment with another amount
+        '503':
+          description: Payment provider did not answer, send the same request again
+  /api/v1/payments/webhooks/simulator:
+    post:
+      operationId: receiveSimulatorWebhook
+      description: Receives the result of a payment from the payment provider. Needs a signature instead of a token
+      tags:
+        - webhooks
+      parameters:
+        - name: X-Signature
+          in: header
+          description: t=<unix seconds>,v1=<hex HMAC-SHA256 of "t.body">
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              # nhận nguyên văn, vì chữ ký tính trên từng ký tự của body
+              type: string
+      responses:
+        '200':
+          description: Recorded, now or by an earlier delivery
+        '400':
+          description: Signature is correct but the content is not understood
+        '401':
+          description: Signature is missing, wrong or too old
+        '404':
+          description: Checkout session is not known yet, send the webhook again
+        '503':
+          description: Database is busy or unavailable, send the webhook again
+components:
+  schemas:
+    checkoutRequestDTO:
+      type: object
+      required:
+        - transactionId
+        - amount
+      properties:
+        transactionId:
+          type: string
+          format: uuid
+        amount:
+          $ref: '#/components/schemas/moneyDTO'
+    checkoutDTO:
+      type: object
+      required:
+        - paymentId
+        - checkoutUrl
+      properties:
+        paymentId:
+          type: string
+          format: uuid
+        checkoutUrl:
+          type: string
+    moneyDTO:
+      type: object
+      required:
+        - amount
+        - currency
+      properties:
+        amount:
+          description: Amount in VND, whole number
+          type: integer
+          format: int64
+          minimum: 1
+          # the payment provider does not accept more
+          maximum: 1000000000000
+        currency:
+          type: string
+          enum:
+            - VND

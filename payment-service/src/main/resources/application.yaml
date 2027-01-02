@@ -1,0 +1,49 @@
+spring:
+  application:
+    name: payment-service
+  config:
+    import: classpath:common.yaml
+  datasource:
+    url: ${PAYMENT_DB_URL}
+    username: ${PAYMENT_DB_USER}
+    password: ${PAYMENT_DB_PASSWORD}
+    hikari:
+      # Bên gọi có giới hạn thời gian chờ: kết nối và mỗi khóa chờ tối đa 1 giây rồi báo lỗi để gửi lại.
+      connection-timeout: 1000
+      connection-init-sql: SET lock_timeout = '1s'
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
+    admin:
+      # Lúc khởi động, Kafka không trả lời thì không chờ lâu: nhận webhook không cần Kafka.
+      operation-timeout: 5s
+    producer:
+      acks: all
+      properties:
+        # Kafka chết thì báo lỗi sớm, event vẫn nằm trong outbox và được gửi lại.
+        "[max.block.ms]": 2000
+        "[request.timeout.ms]": 3000
+        "[delivery.timeout.ms]": 5000
+  task:
+    scheduling:
+      pool:
+        # Mặc định chỉ có 1 thread: job hỏi cổng thanh toán đang chờ thì event không được gửi.
+        size: 3
+server:
+  port: 8084
+dwallet:
+  simulator:
+    url: ${SIMULATOR_URL}
+    api-key: ${SIMULATOR_API_KEY}
+    webhook-secret: ${WEBHOOK_SECRET}
+springdoc:
+  paths-to-exclude: /internal/**
+management:
+  endpoint:
+    health:
+      group:
+        readiness:
+          include: readinessState,db

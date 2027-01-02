@@ -13,6 +13,7 @@ import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Map;
@@ -57,6 +58,16 @@ class ApiExceptionHandlerTest {
 
         assertThat(mvc.get().uri("/").exchange())
                 .bodyJson().extractingPath("$.remainingAttempts").isEqualTo(2);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "BAD_REQUEST, VALIDATION_ERROR",
+            "UNAUTHORIZED, UNAUTHENTICATED",
+            "NOT_FOUND, RESOURCE_NOT_FOUND"
+    })
+    void shouldAddCodeToErrorWithStatus(HttpStatus status, String code) {
+        assertProblem(new ResponseStatusException(status), status, code);
     }
 
     @Test

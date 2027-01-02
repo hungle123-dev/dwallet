@@ -129,19 +129,36 @@ if (( too_much <= 20000000 )); then
     expect 422 POST /api/v1/transfers '"code":"INVALID_FACE_CHECK"' "$alice" "$(large "$face")" "Idempotency-Key: $(new_key)"
 fi
 
-# Cổng thanh toán giả lập: tạo phiên, mở trang, trả tiền.
+# Thu tiền: mở phiên qua payment-service, trả tiền ở cổng thanh toán giả lập, kết quả về bằng webhook qua gateway.
 simulator() {
     BASE_URL="http://localhost:${SIMULATOR_PORT:-8090}" expect "$@"
 }
 reference="$(new_key)"
-api_key="X-Api-Key: $SIMULATOR_API_KEY"
-session="{\"reference\":\"$reference\",\"amount\":{\"amount\":500000,\"currency\":\"VND\"}}"
-simulator 401 POST /api/v1/checkout-sessions '' '' "$session"
-simulator 200 POST /api/v1/checkout-sessions '"status":"PENDING"' '' "$session" "$api_key"
-checkout="$(sed -E 's/.*"id":"([^"]+)".*/\1/' "$BODY")"
-simulator 200 GET "/checkout/$checkout" '500.000'
-simulator 302 POST "/checkout/$checkout/pay" ''
-simulator 200 GET "/api/v1/payments/$reference" '"status":"SUCCEEDED"' '' '' "$api_key"
+simulator 401 POST /api/v1/checkout-sessions '' '' \
+    "{\"reference\":\"$reference\",\"amount\":{\"amount\":500000,\"currency\":\"VND\"}}"
+# /internal chỉ gọi được từ trong mạng Docker. Token đưa qua stdin để không nằm trên dòng lệnh của máy host.
+checkout="$(docker compose --profile apps exec -T payment-service sh -c '
+    read -r token
+    wget -qO- --header "Authorization: Bearer $token" --header "Content-Type: application/json" \
+        --post-data "$1" http://127.0.0.1:8084/internal/payments' sh \
+    "{\"transactionId\":\"$reference\",\"amount\":{\"amount\":500000,\"currency\":\"VND\"}}" <<< "$service" |
+    sed -E 's/.*"checkoutUrl":"[^"]*(\/checkout\/[^"]+)".*/\1/')"
+simulator 200 GET "$checkout" '500.000'
+simulator 302 POST "$checkout/pay" ''
+payment_status() {
+    docker compose exec -T postgres psql -U postgres -d payment_db -tAc \
+        "SELECT status FROM payments WHERE transaction_id = '$reference'"
+}
+for _ in {1..10}; do
+    [[ "$(payment_status)" == SUCCEEDED ]] && break
+    sleep 1
+done
+if [[ "$(payment_status)" != SUCCEEDED ]]; then
+    echo "FAILED  payment $reference is $(payment_status) after it was paid" >&2
+    exit 1
+fi
+echo "OK      payment $reference was confirmed by webhook"
+expect 401 POST /api/v1/payments/webhooks/simulator '"code":"UNAUTHENTICATED"' '' '{}' 'X-Signature: t=1,v1=0'
 
 expect 404 POST /internal/postings '"code":"RESOURCE_NOT_FOUND"' "$service"
 

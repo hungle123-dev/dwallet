@@ -258,19 +258,26 @@ CREATE TABLE transaction_pins (
 
 ```sql
 CREATE TABLE payments (
-    id               UUID PRIMARY KEY,
-    transaction_id   UUID         NOT NULL UNIQUE,   -- 1 tx ↔ 1 payment
-    direction        VARCHAR(10)  NOT NULL CHECK (direction IN ('PAYIN','PAYOUT')),
-    provider         VARCHAR(30)  NOT NULL,
-    provider_ref     VARCHAR(100) UNIQUE,
-    amount           BIGINT       NOT NULL CHECK (amount > 0),
-    currency         VARCHAR(3)   NOT NULL,
-    status           VARCHAR(20)  NOT NULL CHECK (status IN ('CREATED','PENDING','SUCCEEDED','FAILED')),
-    failure_reason   VARCHAR(255),
-    created_at       TIMESTAMPTZ  NOT NULL DEFAULT now(),
-    updated_at       TIMESTAMPTZ  NOT NULL DEFAULT now(),
-    version          BIGINT       NOT NULL DEFAULT 0
+    id                    UUID PRIMARY KEY,
+    transaction_id        UUID         NOT NULL UNIQUE,   -- 1 tx ↔ 1 payment, cũng là mã gửi cho cổng thanh toán
+    direction             VARCHAR(10)  NOT NULL CHECK (direction IN ('PAYIN','PAYOUT')),
+    provider              VARCHAR(30)  NOT NULL,
+    session_id            VARCHAR(100),                   -- webhook chỉ mang mã này
+    provider_ref          VARCHAR(100),                   -- mã trong file đối soát, lưu ngay lúc mở phiên
+    checkout_url          VARCHAR(500),
+    amount                BIGINT       NOT NULL CHECK (amount > 0),
+    currency              VARCHAR(3)   NOT NULL,
+    status                VARCHAR(20)  NOT NULL CHECK (status IN ('CREATED','PENDING','SUCCEEDED','FAILED')),
+    failure_reason        TEXT,
+    provider_completed_at TIMESTAMPTZ,                    -- giờ của cổng, có khi và chỉ khi đã có kết quả
+    opened_at             TIMESTAMPTZ,                    -- lúc mở được phiên
+    next_check_at         TIMESTAMPTZ,                    -- lần tới hỏi cổng, trống là không hỏi nữa
+    created_at            TIMESTAMPTZ  NOT NULL,
+    updated_at            TIMESTAMPTZ  NOT NULL,
+    UNIQUE (provider, session_id),
+    UNIQUE (provider, provider_ref)
 );
+CREATE INDEX idx_payments_next_check ON payments (next_check_at) WHERE next_check_at IS NOT NULL;
 
 CREATE TABLE webhook_events (
     id                 UUID PRIMARY KEY,
@@ -278,9 +285,10 @@ CREATE TABLE webhook_events (
     provider_event_id  VARCHAR(100) NOT NULL,
     raw_payload        JSONB        NOT NULL,
     received_at        TIMESTAMPTZ  NOT NULL DEFAULT now(),
-    CONSTRAINT uq_webhook_provider_event UNIQUE (provider, provider_event_id)
+    CONSTRAINT uq_webhook_events_provider_event UNIQUE (provider, provider_event_id)
 );
 
+-- Hai bảng dưới là thiết kế, làm cùng đối soát (M4).
 CREATE TABLE reconciliation_reports (
     id               UUID PRIMARY KEY,
     report_date      DATE        NOT NULL UNIQUE,
@@ -323,7 +331,7 @@ CREATE INDEX idx_notifications_created_at ON notifications (created_at);
 
 ## 7. Bảng cho event
 
-Service gửi event có `outbox` (hiện là user-service và transaction-service), service nhận có `processed_events` (hiện là wallet-service). notification-service chống trùng bằng bảng `notifications` nên không cần.
+Service gửi event có `outbox` (hiện là user-service, transaction-service và payment-service), service nhận có `processed_events` (hiện là wallet-service). notification-service chống trùng bằng bảng `notifications` nên không cần.
 
 ```sql
 CREATE TABLE outbox (
@@ -356,7 +364,7 @@ CREATE TABLE processed_events (
 | `ledger_*`, `transactions`, `admin_audit_log` | Vĩnh viễn (thực tế: ≥ 10 năm) | Không xóa |
 | `outbox` đã publish | 7 ngày | Job dọn dẹp |
 | `processed_events` | 30 ngày | Lâu hơn retention của Kafka topic |
-| `webhook_events` | 1 năm | Phục vụ tranh chấp và đối soát |
+| `webhook_events` | 1 năm | Phục vụ tranh chấp và đối soát. Chưa có job dọn dẹp |
 | `notifications` | 90 ngày | |
 
 - Backup: `pg_dump` hằng ngày (local). Production nên dùng PITR (WAL archiving).

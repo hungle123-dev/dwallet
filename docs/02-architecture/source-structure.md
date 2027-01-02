@@ -10,7 +10,7 @@
 
 ## 1. Toàn dự án
 
-Đây là cấu trúc khi hoàn thành; hiện mới có `api-gateway/`, `user-service/`, `wallet-service/`, `transaction-service/`, `notification-service/`, `payment-simulator/`, `common/`, `docker/`, `scripts/` và `docs/`.
+Đây là cấu trúc khi hoàn thành; hiện mới có `api-gateway/`, `user-service/`, `wallet-service/`, `transaction-service/`, `payment-service/`, `notification-service/`, `payment-simulator/`, `common/`, `docker/`, `scripts/` và `docs/`.
 
 ```
 dwallet/
