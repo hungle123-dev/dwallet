@@ -12,7 +12,8 @@ import static org.springframework.boot.SpringApplication.run;
         "com.dwallet.common.persistence",
         "com.dwallet.common.security",
         "com.dwallet.common.time",
-        "com.dwallet.common.event.inbox"
+        "com.dwallet.common.event.inbox",
+        "com.dwallet.common.event.outbox"
 })
 @OpenAPIDefinition(info = @Info(title = "Wallet API", version = "1.0.0"))
 public class Application {

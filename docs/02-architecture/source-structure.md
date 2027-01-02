@@ -54,7 +54,7 @@ wallet-service/src/main/
 │   │   └── adapter/                    # kết nối với bên ngoài
 │   │       ├── web/                    # WalletController, WalletWebAdapter
 │   │       ├── persistence/            # AccountEntity, AccountRepository, AccountRepositoryAdapter
-│   │       └── messaging/              # UserEventConsumer
+│   │       └── messaging/              # UserEventConsumer, WalletCommandConsumer, WalletEventPublisher
 │   └── config/                         # KafkaTopicConfig
 └── resources/
     ├── api.yaml                        # mô tả API, sinh ra interface và DTO
@@ -100,7 +100,7 @@ Hình bo tròn là interface, nét đứt chỉ tới class cài đặt nó.
 3. `WalletService` cài đặt `WalletWebPort` và xử lý nghiệp vụ.
 4. `AccountRepositoryAdapter` cài đặt `AccountRepositoryPort`, đổi entity thành model và gọi Spring Data.
 
-Message Kafka đi tương tự: `UserEventConsumer` gọi thẳng use case `OpenWallet`.
+Message Kafka đi tương tự: `UserEventConsumer` gọi thẳng use case `OpenWallet`, `WalletCommandConsumer` gọi `PostToLedger`.
 
 **Luật phụ thuộc:** `infrastructure` được dùng `application`, chiều ngược lại thì không. Service không đọc database của service khác.
 
@@ -111,7 +111,7 @@ Message Kafka đi tương tự: `UserEventConsumer` gọi thẳng use case `Open
 | Class | Annotation |
 |---|---|
 | Controller | `@RestController`, `@AllArgsConstructor` |
-| Adapter | `@Component`, `@AllArgsConstructor`; `@Repository` nếu tự gọi `EntityManager`; consumer Kafka thêm `@Transactional` để ghi inbox cùng với việc xử lý |
+| Adapter | `@Component`, `@AllArgsConstructor`; `@Repository` nếu tự gọi `EntityManager`; consumer Kafka thêm `@Transactional` để ghi inbox cùng với việc xử lý, hoặc dùng `TransactionTemplate` nếu phải ghi kết quả từ chối sau khi rollback |
 | Service | `@Service`, `@AllArgsConstructor`; `@Transactional` ở hàm ghi dữ liệu |
 | Repository | `@Repository` trên interface kế thừa `JpaRepository` |
 | Entity | `@Entity`, `@Table`, `@Data`, `@Builder`, `@NoArgsConstructor`, `@AllArgsConstructor` |
