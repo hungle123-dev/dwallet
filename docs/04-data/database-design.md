@@ -217,7 +217,6 @@ CREATE TABLE kyc_submissions (
     id_number_encrypted BYTEA        NOT NULL,
     -- HMAC-SHA256
     id_number_hash      VARCHAR(64)  NOT NULL,
-    face_hash           VARCHAR(64)  NOT NULL,
     status              VARCHAR(10)  NOT NULL,
     reject_reason       VARCHAR(30),
     created_at          TIMESTAMPTZ  NOT NULL,
@@ -233,15 +232,8 @@ CREATE UNIQUE INDEX uq_kyc_submissions_id_number ON kyc_submissions (id_number_h
 -- Mỗi user chỉ có một hồ sơ chờ duyệt.
 CREATE UNIQUE INDEX uq_kyc_submissions_pending ON kyc_submissions (user_id) WHERE status = 'PENDING';
 
--- Và chỉ có một hồ sơ đã duyệt; cũng dùng để tìm khuôn mặt của user
+-- Và chỉ có một hồ sơ đã duyệt.
 CREATE UNIQUE INDEX uq_kyc_submissions_verified ON kyc_submissions (user_id) WHERE status = 'VERIFIED';
-
--- Mã xác thực khuôn mặt còn hiệu lực. Dùng xong thì xóa
-CREATE TABLE face_checks (
-    user_id     UUID        PRIMARY KEY REFERENCES users (id),
-    token_hash  VARCHAR(64) NOT NULL,            -- HMAC-SHA256
-    expires_at  TIMESTAMPTZ NOT NULL
-);
 
 CREATE TABLE transaction_pins (
     user_id         UUID PRIMARY KEY REFERENCES users(id),

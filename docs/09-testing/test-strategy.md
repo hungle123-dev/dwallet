@@ -60,8 +60,6 @@ flowchart TB
 | TC-CON-03 | 2 request vượt hạn mức ngày chạy song song | Chỉ 1 request được chấp nhận |
 | TC-CON-04 | Chạy 2 instance wallet-service cùng lúc | Kết quả như TC-CON-01 |
 | TC-CON-05 | `WITHDRAW_RELEASE` và `WITHDRAW_SETTLE` của cùng một lần rút chạy song song | Đúng một lệnh được ghi, lệnh kia `INVALID_STATE_TRANSITION`, quỹ `SUSPENSE` về như trước khi giữ (INV-8) |
-| TC-CON-06 | Nhiều giao dịch nhỏ chạy song song, tổng vượt ngưỡng xác thực khuôn mặt | Chỉ phần trong ngưỡng được nhận, còn lại `FACE_CHECK_REQUIRED` |
-| TC-CON-07 | Một mã xác thực khuôn mặt dùng cho nhiều request song song | Đúng 1 request được nhận |
 
 ### 3.3 Transaction / Saga
 | ID | Kịch bản | Kỳ vọng |
@@ -93,7 +91,7 @@ flowchart TB
 | TC-SEC-02 | Gọi `/internal/**` qua gateway | `404` |
 | TC-SEC-03 | Gọi `/internal/postings` trực tiếp bằng token USER | `403` |
 | TC-SEC-04 | Webhook sai chữ ký / timestamp cũ | `401` |
-| TC-SEC-05 | Log có chứa PIN hoặc mã xác thực khuôn mặt | Không có (assert trên log appender) |
+| TC-SEC-05 | Log có chứa PIN | Không có (assert trên log appender) |
 
 ## 4. E2E scenarios (docker compose)
 
@@ -148,7 +146,6 @@ Sau load test: chạy job kiểm bất biến, kết quả phải bằng 0 vi ph
 | FR-TRF-04, BR-01 | TC-LED-03, TC-CON-01 |
 | BR-03, BR-04 | Unit test, Integration test, TC-CON-03 |
 | BR-13 | Unit test, Integration test |
-| FR-USR-06, BR-14 | Integration test, TC-CON-06, TC-CON-07, smoke test |
 | BR-06 | Unit test |
 | FR-TOP-01, FR-TOP-03 | Integration test, E2E #1 |
 | FR-TOP-02 | TC-SEC-04, TC-TRX-07, E2E #3 |

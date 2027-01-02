@@ -4,13 +4,11 @@ import com.dwallet.user.application.domain.model.TransactionPin;
 import com.dwallet.user.application.domain.model.UserSummary;
 import com.dwallet.user.application.domain.model.WeakPin;
 import com.dwallet.user.application.exception.CurrentPinRequiredException;
-import com.dwallet.user.application.exception.InvalidFaceCheckException;
 import com.dwallet.user.application.exception.InvalidPinException;
 import com.dwallet.user.application.exception.NotOnboardedException;
 import com.dwallet.user.application.exception.PinLockedException;
 import com.dwallet.user.application.exception.PinNotSetException;
 import com.dwallet.user.application.exception.WeakPinException;
-import com.dwallet.user.application.port.FaceCheckRepositoryPort;
 import com.dwallet.user.application.port.PinWebPort;
 import com.dwallet.user.application.port.TransactionPinRepositoryPort;
 import com.dwallet.user.application.port.UserRepositoryPort;
@@ -29,8 +27,6 @@ public class PinService implements PinWebPort {
     private final UserRepositoryPort userPort;
 
     private final TransactionPinRepositoryPort pinPort;
-
-    private final FaceCheckRepositoryPort faceCheckPort;
 
     private final PasswordEncoder passwordEncoder;
 
@@ -57,15 +53,10 @@ public class PinService implements PinWebPort {
     }
 
     @Override
-    @Transactional(noRollbackFor = {
-            InvalidPinException.class, PinLockedException.class, InvalidFaceCheckException.class})
-    public UserSummary verifyPin(UUID userId, String pin, String faceCheckToken) {
+    @Transactional(noRollbackFor = {InvalidPinException.class, PinLockedException.class})
+    public UserSummary verifyPin(UUID userId, String pin) {
         var user = userPort.read(userId).orElseThrow(NotOnboardedException::new);
         pinPort.update(check(userId, pin));
-        //sau PIN: sai PIN thì mã vẫn còn dùng được
-        if (faceCheckToken != null && !faceCheckPort.use(userId, faceCheckToken, clock.instant())) {
-            throw new InvalidFaceCheckException();
-        }
         return UserSummary.of(user);
     }
 

@@ -39,7 +39,6 @@
 | PATCH | `/api/v1/users/me` | Cập nhật họ tên, ngày sinh | USER | FR-USR-02 |
 | PUT | `/api/v1/users/me/pin` | Thiết lập / đổi PIN | USER | FR-USR-03 |
 | POST | `/api/v1/users/me/kyc` | Nộp KYC | USER | FR-USR-04 |
-| POST | `/api/v1/users/me/face-checks` | Xác thực khuôn mặt, nhận mã dùng một lần | USER | FR-USR-06 |
 | GET | `/api/v1/users/lookup?phone=` | Tra người nhận (tên đã che) | USER | FR-USR-05 |
 
 ### 2.2 Wallets (`wallet-service`)
@@ -51,11 +50,9 @@
 
 `PATCH /api/v1/users/me` nhận `fullName` (không trống, tối đa 100 ký tự) và `dateOfBirth` (`YYYY-MM-DD`, trong quá khứ, từ năm 1900). Trường không gửi được giữ nguyên. Đã KYC thì gửi `fullName` trả `422 NAME_VERIFIED`. Gửi trường khác, kể cả `email` hay `phoneNumber`, trả `400`.
 
-`PUT /api/v1/users/me/pin` nhận `pin` (6 chữ số) và `currentPin`, bắt buộc nếu đã có PIN; trả `204`. `POST /internal/users/{id}/pin/verify` nhận `pin` và `faceCheckToken` (không bắt buộc; có thì phải còn dùng được, và bị dùng mất nếu PIN đúng), trả `{ id, maskedName, email, kycStatus }`. Mỗi lần sai đều bị đếm, nên không tự gửi lại.
+`PUT /api/v1/users/me/pin` nhận `pin` (6 chữ số) và `currentPin`, bắt buộc nếu đã có PIN; trả `204`. `POST /internal/users/{id}/pin/verify` nhận `pin`, trả `{ id, maskedName, email, kycStatus }`. Mỗi lần sai đều bị đếm, nên không tự gửi lại.
 
-`POST /api/v1/users/me/kyc` nhận `fullName`, `idNumber` (tối đa 20 ký tự) và `faceSample` (chuỗi bất kỳ thay cho dữ liệu khuôn mặt, tối đa 1000 ký tự); trả `202` với `{ kycStatus }`. Số CCCD sai định dạng vẫn được nhận, rồi bị từ chối khi duyệt. Đang chờ duyệt hoặc đã duyệt thì `409 INVALID_STATE_TRANSITION`. Kết quả gửi qua email và nằm ở `kycStatus` của `GET /api/v1/users/me`.
-
-`POST /api/v1/users/me/face-checks` nhận `faceSample`, đúng chuỗi đã nộp lúc KYC; trả `201` với `{ faceCheckToken, expiresAt }`. Mã hết hạn sau 5 phút, và mã mới thay cho mã cũ. Không khớp thì `422 FACE_NOT_MATCHED`, chưa KYC thì `422 KYC_REQUIRED`.
+`POST /api/v1/users/me/kyc` nhận `fullName` và `idNumber` (tối đa 20 ký tự); trả `202` với `{ kycStatus }`. Số CCCD sai định dạng vẫn được nhận, rồi bị từ chối khi duyệt. Đang chờ duyệt hoặc đã duyệt thì `409 INVALID_STATE_TRANSITION`. Kết quả gửi qua email và nằm ở `kycStatus` của `GET /api/v1/users/me`.
 
 `GET /api/v1/users/lookup?phone=` (dấu `+` viết là `%2B`) trả `{ maskedName }`, không có ai thì `404`. `GET /internal/users?phone=` trả `{ id, maskedName, email, kycStatus }`. Tên đã che giữ từ đầu và từ cuối, che các từ giữa: `Nguyễn V*** A`; tên chỉ có hai từ thì che từ sau.
 
@@ -154,10 +151,7 @@ Hiện các service chưa trả `type`, `traceId` và `errors`.
 | `RECIPIENT_NOT_FOUND` | 422 | Không có người dùng nào với SĐT này (transaction-service tra qua user-service) |
 | `WALLET_NOT_FOUND` | 422 | Ghi sổ tới user chưa có ví. Tạm thời, gửi lại sau vài giây (§4.5) |
 | `WALLET_LOCKED` | 422 | Ví gửi hoặc nhận bị khóa (BR-08) |
-| `KYC_REQUIRED` | 422 | Phải KYC trước khi chuyển tiền hoặc xác thực khuôn mặt (BR-13) |
-| `FACE_CHECK_REQUIRED` | 422 | Giao dịch vượt ngưỡng (BR-14). Lấy mã ở `POST /api/v1/users/me/face-checks` rồi gửi lại kèm `faceCheckToken` |
-| `FACE_NOT_MATCHED` | 422 | Khuôn mặt không khớp lúc KYC |
-| `INVALID_FACE_CHECK` | 422 | Mã xác thực khuôn mặt sai, hết hạn hoặc đã dùng. Lấy mã mới, gửi lại với **cùng** `Idempotency-Key`: lần trước có thể đã chuyển xong |
+| `KYC_REQUIRED` | 422 | Phải KYC trước khi chuyển tiền (BR-13) |
 | `PIN_NOT_SET` | 422 | Chưa thiết lập PIN |
 | `INVALID_PIN` | 422 | Sai PIN. Response có thêm `remainingAttempts` |
 | `PIN_LOCKED` | 423 | PIN đang bị khóa. Response có thêm `lockedUntil` |
@@ -202,7 +196,6 @@ Content-Type: application/json
 | `amount.currency` | `VND` |
 | `description` | Tùy chọn, ≤ 140 ký tự |
 | `pin` | Bắt buộc, 6 chữ số. **Không bao giờ được log** |
-| `faceCheckToken` | Bắt buộc khi trên 10.000.000 ₫, hoặc tổng trong ngày vượt 20.000.000 ₫ (BR-14). Đã gửi kèm PIN đúng thì mã bị dùng mất, kể cả khi giao dịch bị từ chối |
 
 **Response `200 OK`** (hoàn tất đồng bộ)
 ```json
@@ -225,8 +218,7 @@ Content-Type: application/json
 **Lỗi**
 | Trường hợp | Trả về |
 |---|---|
-| Chưa tới lúc tạo giao dịch (sai PIN, người nhận không tồn tại, chưa KYC, vượt hạn mức, thiếu mã xác thực khuôn mặt...) | Mã tương ứng ở §3.2, chưa có giao dịch nào; sửa rồi gửi lại với cùng key được |
-| `INVALID_FACE_CHECK` | Như trên, nhưng phải giữ nguyên key: một request trùng có thể vừa dùng mã này và đang chuyển tiền |
+| Chưa tới lúc tạo giao dịch (sai PIN, người nhận không tồn tại, chưa KYC, vượt hạn mức...) | Mã tương ứng ở §3.2, chưa có giao dịch nào; sửa rồi gửi lại với cùng key được |
 | Sổ cái từ chối (không đủ số dư, ví khóa, ví chưa mở) | `422` kèm `transactionId`. Gửi lại cùng key vẫn nhận đúng lỗi này; muốn thử lại thì dùng key mới |
 | user-service chưa trả lời được | `503`, chưa có giao dịch nào |
 

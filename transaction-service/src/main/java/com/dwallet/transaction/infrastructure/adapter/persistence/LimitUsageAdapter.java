@@ -6,7 +6,6 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
-import java.util.OptionalLong;
 import java.util.UUID;
 
 //vài câu lệnh trên hai bảng đếm, không cần entity
@@ -18,26 +17,24 @@ public class LimitUsageAdapter implements LimitUsagePort {
 
     //một câu lệnh vừa kiểm vừa cộng, nên hai request cùng lúc phải xếp hàng trên dòng đó
     @Override
-    public OptionalLong reserveDay(UUID userId, LocalDate date, long amount, long limit) {
+    public boolean reserveDay(UUID userId, LocalDate date, long amount, long limit) {
         return reserve("""
                 INSERT INTO limit_usage AS usage (user_id, usage_date, used_amount)
                 VALUES (:userId, :date, :amount)
                 ON CONFLICT (user_id, usage_date) DO UPDATE
                 SET used_amount = usage.used_amount + :amount
                 WHERE usage.used_amount + :amount <= :limit
-                RETURNING used_amount
                 """, userId, date, amount, limit);
     }
 
     @Override
-    public OptionalLong reserveMonth(UUID userId, LocalDate date, long amount, long limit) {
+    public boolean reserveMonth(UUID userId, LocalDate date, long amount, long limit) {
         return reserve("""
                 INSERT INTO monthly_limit_usage AS usage (user_id, usage_month, used_amount)
                 VALUES (:userId, :date, :amount)
                 ON CONFLICT (user_id, usage_month) DO UPDATE
                 SET used_amount = usage.used_amount + :amount
                 WHERE usage.used_amount + :amount <= :limit
-                RETURNING used_amount
                 """, userId, firstDayOfMonth(date), amount, limit);
     }
 
@@ -62,16 +59,13 @@ public class LimitUsageAdapter implements LimitUsagePort {
                 .update();
     }
 
-    private OptionalLong reserve(String sql, UUID userId, LocalDate date, long amount, long limit) {
+    private boolean reserve(String sql, UUID userId, LocalDate date, long amount, long limit) {
         return jdbcClient.sql(sql)
                 .param("userId", userId)
                 .param("date", date)
                 .param("amount", amount)
                 .param("limit", limit)
-                .query(Long.class)
-                .optional()
-                .map(OptionalLong::of)
-                .orElseGet(OptionalLong::empty);
+                .update() == 1;
     }
 
     private LocalDate firstDayOfMonth(LocalDate date) {

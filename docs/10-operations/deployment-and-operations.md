@@ -52,11 +52,11 @@ dwallet:
     per-transaction: 20000000
     daily: 50000000
     monthly: 100000000
-    face-check-per-transaction: 10000000
-    face-check-daily: 20000000
 ```
 
 Khi nâng cấp lên bản có hạn mức tháng (migration V6), dừng hẳn transaction-service cũ rồi mới chạy bản mới: bản cũ chỉ trừ hạn mức ngày.
+
+Khi nâng cấp lên bản bỏ xác thực khuôn mặt, dừng hẳn user-service và transaction-service cũ trước, vì migration V6 của user-service xóa bảng và cột mà bản cũ còn dùng.
 
 Số tiền tối thiểu (1.000 ₫) và luật khóa PIN (5 lần sai, 30 phút) là hằng số trong code.
 

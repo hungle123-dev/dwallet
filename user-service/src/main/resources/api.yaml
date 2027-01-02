@@ -139,35 +139,6 @@ paths:
           description: Profile has not been created yet
         '409':
           description: Already waiting for review or verified
-  /api/v1/users/me/face-checks:
-    post:
-      operationId: checkMyFace
-      description: Compares the face with the verified one. The token goes with one large transfer and replaces any earlier token
-      tags:
-        - users
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/faceCheckRequestDTO'
-      responses:
-        '201':
-          description: Face matches
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/faceCheckDTO'
-        '400':
-          description: Bad request
-        '401':
-          description: Missing or invalid token
-        '403':
-          description: Not allowed for this role
-        '404':
-          description: Profile has not been created yet
-        '422':
-          description: Face does not match, or identity has not been verified
   /api/v1/users/lookup:
     get:
       operationId: lookUp
@@ -229,7 +200,7 @@ paths:
   /internal/users/{id}/pin/verify:
     post:
       operationId: verifyPin
-      description: Checks the PIN of a user, and the face check if one is given. Wrong attempts are counted, so do not send the same request again
+      description: Checks the PIN of a user. Wrong attempts are counted, so do not send the same request again
       tags:
         - internal-users
       parameters:
@@ -261,7 +232,7 @@ paths:
         '404':
           description: Profile has not been created yet
         '422':
-          description: PIN is wrong or has not been set, or the face check cannot be used
+          description: PIN is wrong or has not been set
         '423':
           description: PIN is locked
 components:
@@ -271,7 +242,6 @@ components:
       required:
         - fullName
         - idNumber
-        - faceSample
       properties:
         fullName:
           description: Name on the identity card. Becomes the name of the profile once verified
@@ -285,36 +255,6 @@ components:
           format: password
           minLength: 1
           maxLength: 20
-        faceSample:
-          description: Any text, stands in for face data because the check is simulated
-          type: string
-          format: password
-          minLength: 1
-          maxLength: 1000
-    faceCheckRequestDTO:
-      type: object
-      required:
-        - faceSample
-      properties:
-        faceSample:
-          description: Must be the text submitted for the identity check
-          type: string
-          format: password
-          minLength: 1
-          maxLength: 1000
-    faceCheckDTO:
-      type: object
-      required:
-        - faceCheckToken
-        - expiresAt
-      properties:
-        faceCheckToken:
-          description: Works once
-          type: string
-          format: password
-        expiresAt:
-          type: string
-          format: date-time
     kycResponseDTO:
       type: object
       required:
@@ -344,11 +284,6 @@ components:
           type: string
           format: password
           pattern: '^[0-9]{6}$'
-        faceCheckToken:
-          description: Used up by this request when the PIN is correct
-          type: string
-          format: password
-          maxLength: 100
     recipientDTO:
       type: object
       required:

@@ -3,13 +3,11 @@ package com.dwallet.user.application.domain.service;
 import com.dwallet.user.application.domain.model.TransactionPin;
 import com.dwallet.user.application.domain.model.User;
 import com.dwallet.user.application.exception.CurrentPinRequiredException;
-import com.dwallet.user.application.exception.InvalidFaceCheckException;
 import com.dwallet.user.application.exception.InvalidPinException;
 import com.dwallet.user.application.exception.NotOnboardedException;
 import com.dwallet.user.application.exception.PinLockedException;
 import com.dwallet.user.application.exception.PinNotSetException;
 import com.dwallet.user.application.exception.WeakPinException;
-import com.dwallet.user.application.port.FaceCheckRepositoryPort;
 import com.dwallet.user.application.port.TransactionPinRepositoryPort;
 import com.dwallet.user.application.port.UserRepositoryPort;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,13 +39,10 @@ class PinServiceTest {
 
     private final TransactionPinRepositoryPort pinPort = mock(TransactionPinRepositoryPort.class);
 
-    private final FaceCheckRepositoryPort faceCheckPort = mock(FaceCheckRepositoryPort.class);
-
     //cost thấp nhất cho test chạy nhanh
     private final PasswordEncoder encoder = new BCryptPasswordEncoder(4);
 
-    private final PinService service =
-            new PinService(userPort, pinPort, faceCheckPort, encoder, Clock.fixed(NOW, ZoneOffset.UTC));
+    private final PinService service = new PinService(userPort, pinPort, encoder, Clock.fixed(NOW, ZoneOffset.UTC));
 
     private final UUID userId = UUID.randomUUID();
 
@@ -67,7 +62,7 @@ class PinServiceTest {
     void shouldReturnMaskedNameAndClearFailuresWhenPinIsCorrect() {
         pin.recordFailure(NOW);
 
-        var result = service.verifyPin(userId, "281947", null);
+        var result = service.verifyPin(userId, "281947");
 
         assertEquals("Nguyễn V*** An", result.maskedName());
         assertEquals(0, pin.getFailedAttempts());
@@ -77,38 +72,19 @@ class PinServiceTest {
     @Test
     void shouldCountWrongPinAndLockOnFifth() {
         for (int i = 0; i < 4; i++) {
-            assertThrows(InvalidPinException.class, () -> service.verifyPin(userId, "000001", null));
+            assertThrows(InvalidPinException.class, () -> service.verifyPin(userId, "000001"));
         }
-        assertThrows(PinLockedException.class, () -> service.verifyPin(userId, "000001", null));
+        assertThrows(PinLockedException.class, () -> service.verifyPin(userId, "000001"));
 
         //even the correct PIN is refused while locked
-        assertThrows(PinLockedException.class, () -> service.verifyPin(userId, "281947", null));
+        assertThrows(PinLockedException.class, () -> service.verifyPin(userId, "281947"));
     }
 
     @Test
     void shouldNotVerifyPinThatWasNeverSet() {
         when(pinPort.lock(userId)).thenReturn(Optional.empty());
 
-        assertThrows(PinNotSetException.class, () -> service.verifyPin(userId, "281947", null));
-    }
-
-    @Test
-    void shouldUseFaceCheckOnlyWhenPinIsCorrect() {
-        when(faceCheckPort.use(userId, "token", NOW)).thenReturn(true);
-
-        assertThrows(InvalidPinException.class, () -> service.verifyPin(userId, "000001", "token"));
-        verify(faceCheckPort, never()).use(any(), any(), any());
-
-        service.verifyPin(userId, "281947", "token");
-        verify(faceCheckPort).use(userId, "token", NOW);
-    }
-
-    @Test
-    void shouldRejectFaceCheckThatCannotBeUsed() {
-        assertThrows(InvalidFaceCheckException.class, () -> service.verifyPin(userId, "281947", "token"));
-
-        //the PIN was correct, so it is not counted as a failure
-        assertEquals(0, pin.getFailedAttempts());
+        assertThrows(PinNotSetException.class, () -> service.verifyPin(userId, "281947"));
     }
 
     @Test
@@ -153,7 +129,7 @@ class PinServiceTest {
         var unknown = UUID.randomUUID();
 
         assertThrows(NotOnboardedException.class, () -> service.changePin(unknown, "539201", null));
-        assertThrows(NotOnboardedException.class, () -> service.verifyPin(unknown, "539201", null));
+        assertThrows(NotOnboardedException.class, () -> service.verifyPin(unknown, "539201"));
     }
 
 }

@@ -41,9 +41,6 @@ public class KycSubmissionEntity {
     @ToString.Exclude
     private String idNumberHash;
 
-    @ToString.Exclude
-    private String faceHash;
-
     @Enumerated(EnumType.STRING)
     private KycStatus status;
 

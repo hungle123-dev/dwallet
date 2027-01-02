@@ -11,7 +11,6 @@ import com.dwallet.transaction.application.exception.IdempotencyKeyReusedExcepti
 import com.dwallet.transaction.application.exception.KycRequiredException;
 import com.dwallet.transaction.application.exception.RecipientNotFoundException;
 import com.dwallet.transaction.application.exception.ServiceUnavailableException;
-import com.dwallet.transaction.application.exception.UserServiceRejectedException;
 import com.dwallet.transaction.application.exception.SelfTransferException;
 import com.dwallet.transaction.application.port.TransactionRepositoryPort;
 import com.dwallet.transaction.application.port.TransferWebPort;
@@ -65,21 +64,12 @@ public class TransferService implements TransferWebPort {
         if (recipient.id().equals(command.getUserId())) {
             throw new SelfTransferException();
         }
-        Party sender;
-        try {
-            sender = userPort.verifyPin(command.getUserId(), command.getPin(), command.getFaceCheckToken());
-        } catch (UserServiceRejectedException e) {
-            //request trùng chạy cùng lúc có thể đã dùng mất mã khuôn mặt và tạo giao dịch
-            return replay(repositoryPort.findByIdempotencyKey(command.getUserId(), command.getIdempotencyKey())
-                    .orElseThrow(() -> e), requestHash);
-        }
+        var sender = userPort.verifyPin(command.getUserId(), command.getPin());
         if (!sender.isVerified()) {
             throw new KycRequiredException();
         }
 
-        //user-service đã nhận mã thì mã đúng; mã sai thì lời gọi trên đã ném lỗi
-        var faceChecked = command.getFaceCheckToken() != null;
-        var created = recorder.start(newTransfer(command, requestHash, sender, recipient), faceChecked);
+        var created = recorder.start(newTransfer(command, requestHash, sender, recipient));
         if (created.isEmpty()) {
             //một request trùng chạy cùng lúc đã tạo trước
             return replay(repositoryPort.findByIdempotencyKey(command.getUserId(), command.getIdempotencyKey())

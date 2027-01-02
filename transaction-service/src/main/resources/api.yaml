@@ -48,7 +48,7 @@ paths:
         '404':
           description: Sender has no profile yet
         '422':
-          description: Rejected, no money was moved. FACE_CHECK_REQUIRED means send it again with a face check. After INVALID_FACE_CHECK keep the same Idempotency-Key, an earlier copy of the request may have moved the money
+          description: Rejected, no money was moved
         '423':
           description: PIN is locked
         '503':
@@ -204,12 +204,6 @@ components:
           # để toString() của DTO che đi
           format: password
           pattern: '^[0-9]{6}$'
-        faceCheckToken:
-          description: From POST /api/v1/users/me/face-checks. Needed above 10 million VND, or when today's total goes above 20 million
-          type: string
-          format: password
-          minLength: 1
-          maxLength: 100
     transactionDTO:
       type: object
       required:
