@@ -73,6 +73,10 @@ flowchart TB
 | TC-TRX-07 | `PaymentSucceeded` tới 2 lần | Chỉ cộng tiền 1 lần |
 | TC-TRX-08 | `PaymentSucceeded` tới sau khi `EXPIRED` | Vẫn cộng tiền (BR-10) |
 | TC-TRX-09 | Sai PIN 5 lần | Lần 5 trả `PIN_LOCKED`, lần 6 (dù PIN đúng) vẫn `PIN_LOCKED` |
+| TC-TRX-10 | Webhook trùng, hoặc webhook và job cùng báo một kết quả | Mỗi khoản thu chỉ phát 1 event |
+| TC-TRX-11 | Webhook tới trước khi biết phiên thanh toán | `404`, không lưu gì. Gửi lại thì được ghi nhận |
+| TC-TRX-12 | Cổng thanh toán báo sai số tiền | Giữ `PENDING`, không phát event, có log `ERROR` |
+| TC-TRX-13 | Mất webhook | Job hỏi cổng thanh toán và ghi nhận kết quả |
 
 ### 3.4 Messaging
 | ID | Kịch bản | Kỳ vọng |
@@ -148,7 +152,7 @@ Sau load test: chạy job kiểm bất biến, kết quả phải bằng 0 vi ph
 | BR-13 | Unit test, Integration test |
 | BR-06 | Unit test |
 | FR-TOP-01, FR-TOP-03 | Integration test, E2E #1 |
-| FR-TOP-02 | TC-SEC-04, TC-TRX-07, E2E #3 |
+| FR-TOP-02 | TC-SEC-04, TC-TRX-07, TC-TRX-10..13, E2E #3 |
 | FR-TOP-04, BR-10 | TC-TRX-08, TC-LED-09 |
 | FR-WDR-01 | Integration test, E2E #1 |
 | FR-WDR-02..04 | TC-TRX-06, TC-LED-10, TC-CON-05, E2E #2 |

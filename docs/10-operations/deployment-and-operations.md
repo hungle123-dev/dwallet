@@ -168,6 +168,13 @@ flowchart LR
 2. `MISSING_INTERNAL` (provider có, mình không có): kiểm tra webhook có bị mất không, rồi tạo credit thủ công theo BR-10.
 3. `MISSING_PROVIDER` / `AMOUNT_MISMATCH`: liên hệ provider, giữ trạng thái tx và ghi chú.
 
+### RB-06: Kết quả thanh toán không khớp
+Log `ERROR` của payment-service có `but the provider reports` (sai số tiền) hoặc `now reports another result` (kết quả sau khác kết quả đã ghi). Hệ thống không tự cộng hay trừ tiền trong hai trường hợp này.
+
+1. Lấy `provider_ref` của khoản thu trong bảng `payments`, rồi xem các webhook đã nhận trong `webhook_events`.
+2. Hỏi cổng thanh toán số tiền và trạng thái thật của `provider_ref` đó.
+3. Chưa có công cụ sửa bằng tay. Không sửa thẳng database; ghi lại để xử lý khi có đối soát và trang admin.
+
 ---
 
 ## 8. Sao lưu và khôi phục

@@ -11,11 +11,11 @@ import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
-import org.springframework.dao.TransientDataAccessException;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -27,15 +27,11 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 
 import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @ExtendWith(OutputCaptureExtension.class)
@@ -101,7 +97,7 @@ class WebhookIT extends AbstractIT {
         openCheckout(500_000);
         var body = webhook(eventId, "payment.succeeded", 500_000);
 
-        //half of them have the same event id, the others are new events about the same payment
+        //một nửa trùng mã event, nửa kia là event mới của cùng khoản thu
         var turn = new AtomicInteger();
         var statuses = runTogether(() -> deliver(turn.getAndIncrement() % 2 == 0
                 ? body
@@ -141,15 +137,19 @@ class WebhookIT extends AbstractIT {
         assertEquals(nextCheck, nextCheckAt());
     }
 
-    @Test
-    void shouldKeepFirstResult(CapturedOutput output) {
+    @ParameterizedTest
+    @CsvSource({
+            "payment.succeeded, payment.failed, SUCCEEDED, PaymentSucceeded",
+            "payment.failed, payment.succeeded, FAILED, PaymentFailed"
+    })
+    void shouldKeepFirstResult(String first, String second, String status, String event, CapturedOutput output) {
         openCheckout(500_000);
-        deliver(webhook(eventId, "payment.succeeded", 500_000)).statusCode(200);
+        deliver(webhook(eventId, first, 500_000)).statusCode(200);
 
-        deliver(webhook("evt_" + UUID.randomUUID(), "payment.failed", 500_000)).statusCode(200);
+        deliver(webhook("evt_" + UUID.randomUUID(), second, 500_000)).statusCode(200);
 
-        assertEquals("SUCCEEDED", status());
-        assertEquals(List.of("PaymentSucceeded"), events());
+        assertEquals(status, status());
+        assertEquals(List.of(event), events());
         assertTrue(output.getAll().contains("the provider now reports another result"));
     }
 
@@ -169,20 +169,17 @@ class WebhookIT extends AbstractIT {
     void shouldAskToSendAgainWhenSameWebhookIsStillBeingRecorded() {
         openCheckout(500_000);
         var body = webhook(eventId, "payment.succeeded", 500_000);
-        var event = new WebhookEvent(eventId, sessionId, body, null);
 
-        transactionTemplate.executeWithoutResult(holder -> {
-            webhookPort.saveIfAbsent(event);
-            try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-                var waiting = executor.submit(() -> transactionTemplate.execute(status -> {
-                    jdbcTemplate.execute("SET LOCAL lock_timeout = '100ms'");
-                    return webhookPort.saveIfAbsent(event);
-                }));
-                var error = assertThrows(ExecutionException.class, waiting::get);
-                assertInstanceOf(TransientDataAccessException.class, error.getCause());
-            }
-            holder.setRollbackOnly();
+        transactionTemplate.executeWithoutResult(transaction -> {
+            webhookPort.saveIfAbsent(new WebhookEvent(eventId, sessionId, body, null));
+            deliver(body).statusCode(503).body("code", is("DEPENDENCY_UNAVAILABLE"));
+            transaction.setRollbackOnly();
         });
+        assertEquals("PENDING", status());
+        assertEquals(0, savedWebhooks());
+
+        deliver(body).statusCode(200);
+        assertEquals("SUCCEEDED", status());
     }
 
     @Test

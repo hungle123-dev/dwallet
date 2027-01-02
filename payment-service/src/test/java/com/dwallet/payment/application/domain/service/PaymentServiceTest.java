@@ -5,11 +5,6 @@ import com.dwallet.payment.application.exception.ProviderUnavailableException;
 import com.dwallet.payment.application.port.PaymentProviderPort;
 import com.dwallet.payment.application.port.PaymentRepositoryPort;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.Spy;
-import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -20,27 +15,23 @@ import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
-@ExtendWith(MockitoExtension.class)
 class PaymentServiceTest {
 
-    @Mock
-    private PaymentRecorder recorder;
+    private final PaymentRecorder recorder = mock(PaymentRecorder.class);
 
-    @Mock
-    private PaymentRepositoryPort repositoryPort;
+    private final PaymentRepositoryPort repositoryPort = mock(PaymentRepositoryPort.class);
 
-    @Mock
-    private PaymentProviderPort providerPort;
+    private final PaymentProviderPort providerPort = mock(PaymentProviderPort.class);
 
-    @Spy
-    private Clock clock = Clock.fixed(Instant.parse("2026-12-22T08:00:00Z"), ZoneOffset.UTC);
+    private final Clock clock = Clock.fixed(Instant.parse("2026-12-22T08:00:00Z"), ZoneOffset.UTC);
 
-    @InjectMocks
-    private PaymentService service;
+    private final PaymentService service = new PaymentService(recorder, repositoryPort, providerPort, clock);
 
     @Test
     void shouldCheckOtherPaymentsWhenOneFails() {
@@ -54,10 +45,13 @@ class PaymentServiceTest {
                 .thenThrow(new ProviderUnavailableException(new IllegalStateException("timeout")));
         when(providerPort.findResult(waiting)).thenReturn(Optional.empty());
 
+        //and the broken one cannot even be postponed, for example because its row is locked
+        doThrow(new IllegalStateException("locked")).when(recorder).retryCheck(broken.getId());
+
         //when they are checked
         service.checkPending();
 
-        //then no answer does not count as an answer, and the broken one leaves the front of the queue
+        //then no answer does not count as an answer, and the broken one does not stop the others
         verify(recorder).retryCheck(broken.getId());
         verify(recorder).retryCheck(unanswered.getId());
         verify(recorder).planNextCheck(waiting.getId());

@@ -101,7 +101,7 @@ components:
           type: integer
           format: int64
           minimum: 1
-          # the payment provider does not accept more
+          # cổng thanh toán không nhận số lớn hơn
           maximum: 1000000000000
         currency:
           type: string
