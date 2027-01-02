@@ -40,6 +40,10 @@ public class UserServiceClient implements UserServicePort {
             try {
                 return lookUp(phoneNumber);
             } catch (ServiceUnavailableException e) {
+                //đang tạm ngừng gọi thì chờ vài trăm mili giây cũng không khác
+                if (circuitBreaker.getState() == CircuitBreaker.State.OPEN) {
+                    throw e;
+                }
                 Backoff.pause(attempt);
             }
         }

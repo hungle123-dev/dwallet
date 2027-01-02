@@ -77,7 +77,8 @@ class TransferServiceTest {
     void setUp() {
         when(users.findByPhoneNumber("+84900000002"))
                 .thenReturn(Optional.of(new Party(recipient, "Bob T***", "bob@example.com", "VERIFIED")));
-        when(users.verifyPin(sender, "281947")).thenReturn(new Party(sender, "Alice N***", "alice@example.com", "VERIFIED"));
+        when(users.verifyPin(sender, "281947"))
+                .thenReturn(new Party(sender, "Alice N***", "alice@example.com", "VERIFIED"));
         when(repository.create(any())).thenAnswer(invocation -> {
             Transaction transaction = invocation.getArgument(0);
             stored = transaction.toBuilder().id(UUID.randomUUID()).build();
@@ -188,7 +189,8 @@ class TransferServiceTest {
     @Test
     void shouldSaveHashThatDoesNotDependOnPin() {
         when(wallets.post(any())).thenReturn(PostingOutcome.posted());
-        when(users.verifyPin(sender, "640285")).thenReturn(new Party(sender, "Alice N***", "alice@example.com", "VERIFIED"));
+        when(users.verifyPin(sender, "640285"))
+                .thenReturn(new Party(sender, "Alice N***", "alice@example.com", "VERIFIED"));
         var captor = ArgumentCaptor.forClass(Transaction.class);
 
         service.transfer(command().build());
@@ -274,6 +276,18 @@ class TransferServiceTest {
         service.transfer(command().build());
 
         verify(wallets, times(3)).post(any());
+    }
+
+    @Test
+    void shouldStopSendingWhenLedgerBecomesUnavailable() {
+        //given ledger that is paused after the transaction was created
+        when(wallets.isAvailable()).thenReturn(true, false);
+        when(wallets.post(any())).thenReturn(PostingOutcome.unknown());
+
+        var result = service.transfer(command().build());
+
+        assertEquals(TransactionStatus.PROCESSING, result.getStatus());
+        verify(wallets, times(1)).post(any());
     }
 
     @Test

@@ -1,0 +1,17 @@
+# Cấu hình giống nhau ở mọi service có database và phải trả lời nhanh, được nạp bằng spring.config.import.
+spring:
+  datasource:
+    hikari:
+      # Bên gọi có giới hạn thời gian chờ: kết nối và mỗi khóa chờ tối đa 1 giây rồi báo lỗi để gửi lại.
+      connection-timeout: 1000
+      connection-init-sql: SET lock_timeout = '1s'
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+management:
+  endpoint:
+    health:
+      group:
+        readiness:
+          include: readinessState,db

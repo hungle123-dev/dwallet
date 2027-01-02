@@ -91,7 +91,9 @@ public class TransferService implements TransferWebPort {
     private PostingOutcome sendPosting(Transaction transaction) {
         var outcome = walletPort.post(transaction);
         var unanswered = outcome.result() == PostingOutcome.Result.UNKNOWN;
-        for (int attempt = 1; attempt < POSTING_ATTEMPTS && isUndecided(outcome); attempt++) {
+        //sổ cái vừa bị tạm ngừng gọi thì thôi, job khôi phục sẽ gửi tiếp
+        for (int attempt = 1; attempt < POSTING_ATTEMPTS && isUndecided(outcome) && walletPort.isAvailable();
+             attempt++) {
             Backoff.pause(attempt);
             outcome = walletPort.post(transaction);
             //lần trước có thể vẫn đang chờ và ghi sau đó, nên lời từ chối lúc này chưa kết luận được

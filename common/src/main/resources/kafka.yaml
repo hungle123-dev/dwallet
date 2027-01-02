@@ -1,0 +1,17 @@
+# Cấu hình giống nhau ở mọi service gửi hoặc nhận event, được nạp bằng spring.config.import.
+spring:
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
+    admin:
+      # Lúc khởi động, Kafka không trả lời thì không chờ lâu: API vẫn phải chạy được.
+      operation-timeout: 5s
+    consumer:
+      # Service khởi động sau khi event đã được gửi thì vẫn phải đọc được.
+      auto-offset-reset: earliest
+    producer:
+      acks: all
+      properties:
+        # Kafka chết thì báo lỗi sớm. Không mất gì: event còn trong outbox, message đang nhận sẽ được đọc lại.
+        "[max.block.ms]": 2000
+        "[request.timeout.ms]": 3000
+        "[delivery.timeout.ms]": 5000

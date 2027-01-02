@@ -7,7 +7,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.time.Instant;
+import java.time.Clock;
 import java.util.UUID;
 
 import static org.springframework.transaction.annotation.Propagation.MANDATORY;
@@ -19,12 +19,15 @@ public class Outbox {
 
     private final JsonMapper jsonMapper;
 
+    private final Clock clock;
+
     private final String producer;
 
-    public Outbox(JdbcClient jdbcClient, JsonMapper jsonMapper,
+    public Outbox(JdbcClient jdbcClient, JsonMapper jsonMapper, Clock clock,
                   @Value("${spring.application.name}") String producer) {
         this.jdbcClient = jdbcClient;
         this.jsonMapper = jsonMapper;
+        this.clock = clock;
         this.producer = producer;
     }
 
@@ -32,7 +35,7 @@ public class Outbox {
     @Transactional(propagation = MANDATORY)
     public void add(String topic, String aggregateType, UUID aggregateId, String eventType, Object payload) {
         var eventId = UUID.randomUUID();
-        var envelope = new EventEnvelope<>(eventId, eventType, 1, Instant.now(), producer,
+        var envelope = new EventEnvelope<>(eventId, eventType, 1, clock.instant(), producer,
                 aggregateType, aggregateId, aggregateId, null, payload);
         jdbcClient.sql("""
                         INSERT INTO outbox (id, aggregate_type, aggregate_id, topic, event_type, payload)

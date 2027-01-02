@@ -55,7 +55,7 @@ wallet-service/src/main/
 │   │       ├── web/                    # WalletController, WalletWebAdapter
 │   │       ├── persistence/            # AccountEntity, AccountRepository, AccountRepositoryAdapter
 │   │       └── messaging/              # UserEventConsumer
-│   └── config/                         # ClockConfig
+│   └── config/                         # KafkaTopicConfig
 └── resources/
     ├── api.yaml                        # mô tả API, sinh ra interface và DTO
     ├── application.yaml
@@ -144,14 +144,21 @@ common/src/main/
 ├── java/com/dwallet/common/
 │   ├── exception/      # BusinessException, ApiExceptionHandler: đổi exception thành Problem Details
 │   ├── security/       # SecurityConfig: kiểm token; CurrentUser: user đang đăng nhập
+│   ├── persistence/    # JdbcConfig: đổi lỗi chờ khóa quá lâu thành lỗi tạm thời
+│   ├── time/           # ClockConfig: đồng hồ chung; VietnamDays: ngày theo giờ Việt Nam
+│   ├── crypto/         # AesGcmCipher: mã hóa dữ liệu cần đọc lại
 │   └── event/          # EventEnvelope; outbox: Outbox, OutboxRelay; inbox: Inbox, EventReader
 └── resources/
-    └── common.yaml     # cấu hình giống nhau ở mọi service
+    ├── common.yaml     # mọi service: kiểm token, đọc JSON, không ghi dữ liệu dòng lỗi vào log
+    ├── database.yaml   # service có API dùng database: thời gian chờ, readiness
+    └── kafka.yaml      # service gửi hoặc nhận event: địa chỉ Kafka, thời gian chờ, đọc từ đầu topic
 ```
 
 Service dùng `common` ở hai chỗ, đều nhìn thấy được trong service đó:
 
 - `Application`: `@SpringBootApplication(scanBasePackages = {...})` liệt kê đúng những phần service dùng, ví dụ `com.dwallet.common.security`, `com.dwallet.common.event.outbox`
-- `application.yaml`: `spring.config.import: classpath:common.yaml`
+- `application.yaml`: `spring.config.import` liệt kê các file cấu hình service dùng, ví dụ `classpath:common.yaml`, `classpath:database.yaml`
+
+File được import có ưu tiên cao hơn `application.yaml`. Một giá trị đã có trong file chung thì khai lại ở `application.yaml` không có tác dụng.
 
 `common` chỉ chứa phần nhiều service cùng dùng. Nghiệp vụ của service nào nằm ở service đó.

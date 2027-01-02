@@ -10,8 +10,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -40,6 +42,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 class TransferIT extends AbstractIT {
 
     private static final String PIN = "739164";
+
+    @Autowired
+    private TransactionTemplate transactionTemplate;
 
     private final UUID sender = UUID.randomUUID();
 
@@ -300,6 +305,23 @@ class TransferIT extends AbstractIT {
         assertEquals(1, statuses.stream().filter(status -> status == 200).count(), statuses.toString());
         assertEquals(5, statuses.stream().filter(status -> status == 422).count(), statuses.toString());
         assertEquals(50_000_000, usedToday());
+    }
+
+    //giao dịch khác của cùng người giữ dòng hạn mức quá 1 giây
+    @Test
+    void shouldAskToRetryWhenLimitIsLockedForTooLong() {
+        transfer(UUID.randomUUID(), request(150_000)).statusCode(200);
+
+        transactionTemplate.executeWithoutResult(status -> {
+            jdbcTemplate.queryForList("SELECT 1 FROM limit_usage WHERE user_id = ? FOR UPDATE", sender);
+
+            transfer(UUID.randomUUID(), request(150_000))
+                    .statusCode(503)
+                    .body("code", is("DEPENDENCY_UNAVAILABLE"));
+        });
+
+        assertEquals(1, transactionsOfSender());
+        assertEquals(150_000, usedToday());
     }
 
     @Test

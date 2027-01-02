@@ -2,32 +2,18 @@ spring:
   application:
     name: wallet-service
   config:
-    import: classpath:common.yaml
+    import:
+      - classpath:common.yaml
+      - classpath:database.yaml
+      - classpath:kafka.yaml
   datasource:
     url: ${WALLET_DB_URL}
     username: ${WALLET_DB_USER}
     password: ${WALLET_DB_PASSWORD}
-    hikari:
-      # Bên gọi chỉ chờ 2 giây: kết nối và mỗi khóa ví chờ tối đa 1 giây rồi báo lỗi để gửi lại.
-      connection-timeout: 1000
-      connection-init-sql: SET lock_timeout = '1s'
-  jpa:
-    open-in-view: false
-    hibernate:
-      ddl-auto: validate
   kafka:
-    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
     consumer:
       group-id: wallet-service
-      # Service khởi động sau khi event đã được gửi thì vẫn phải đọc được.
-      auto-offset-reset: earliest
 server:
   port: 8082
 springdoc:
   paths-to-exclude: /internal/**
-management:
-  endpoint:
-    health:
-      group:
-        readiness:
-          include: readinessState,db

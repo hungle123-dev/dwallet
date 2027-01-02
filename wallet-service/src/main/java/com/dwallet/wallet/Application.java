@@ -9,7 +9,9 @@ import static org.springframework.boot.SpringApplication.run;
 @SpringBootApplication(scanBasePackages = {
         "com.dwallet.wallet",
         "com.dwallet.common.exception",
+        "com.dwallet.common.persistence",
         "com.dwallet.common.security",
+        "com.dwallet.common.time",
         "com.dwallet.common.event.inbox"
 })
 @OpenAPIDefinition(info = @Info(title = "Wallet API", version = "1.0.0"))

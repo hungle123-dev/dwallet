@@ -1,5 +1,6 @@
 package com.dwallet.user.application.domain.service;
 
+import com.dwallet.common.time.VietnamDays;
 import com.dwallet.user.application.domain.model.KycStatus;
 import com.dwallet.user.application.domain.model.NewUser;
 import com.dwallet.user.application.domain.model.OnboardingResult;
@@ -57,8 +58,8 @@ public class UserService implements UserWebPort {
     @Transactional
     public User update(ProfileUpdate update) {
         var dateOfBirth = update.dateOfBirth();
-        if (dateOfBirth != null
-                && (dateOfBirth.isBefore(EARLIEST_BIRTHDAY) || !dateOfBirth.isBefore(LocalDate.now(clock)))) {
+        var today = LocalDate.ofInstant(clock.instant(), VietnamDays.ZONE);
+        if (dateOfBirth != null && (dateOfBirth.isBefore(EARLIEST_BIRTHDAY) || !dateOfBirth.isBefore(today))) {
             throw new InvalidDateOfBirthException();
         }
         //khóa trước khi xem trạng thái, để tên vừa được duyệt không bị lần sửa này ghi đè
