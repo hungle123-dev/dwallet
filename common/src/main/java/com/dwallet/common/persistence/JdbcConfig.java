@@ -1,4 +1,4 @@
-package com.dwallet.payment.config;
+package com.dwallet.common.persistence;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

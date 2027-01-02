@@ -2,17 +2,16 @@ spring:
   application:
     name: notification-service
   config:
-    import: classpath:common.yaml
+    import:
+      - classpath:common.yaml
+      - classpath:kafka.yaml
   datasource:
     url: ${NOTIFICATION_DB_URL}
     username: ${NOTIFICATION_DB_USER}
     password: ${NOTIFICATION_DB_PASSWORD}
   kafka:
-    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
     consumer:
       group-id: notification-service
-      # Service khởi động sau khi event đã được gửi thì vẫn phải đọc được.
-      auto-offset-reset: earliest
       # Ít message mỗi đợt: máy chủ email chậm thì vẫn xong trước khi Kafka coi service này đã chết.
       max-poll-records: 5
   mail:

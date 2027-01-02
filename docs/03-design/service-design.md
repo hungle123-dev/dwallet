@@ -267,7 +267,7 @@ if tx exists:
     if tx.requestHash != hash → 422 IDEMPOTENCY_KEY_REUSED
     else → trả theo trạng thái hiện tại của tx (200, 202 hoặc 422), KHÔNG xử lý lại
 else:
-    tra người nhận, kiểm PIN, KYC               // sai thì chưa có giao dịch nào, gõ lại với cùng K được
+    tra người nhận, kiểm PIN, KYC                  // sai thì chưa có giao dịch nào, gõ lại với cùng K được
     insert Transaction(status=PROCESSING, ...)     // unique (user_id, idempotency_key):
                                                    // request song song thua → đọc lại, xử lý như nhánh trên
     gọi wallet-service
@@ -293,7 +293,7 @@ Tất cả chạy cùng transaction với lúc tạo giao dịch: vượt hạn 
 
 ### 4.6 Xử lý timeout và khôi phục (Recovery)
 - Gọi REST tới wallet bị timeout thì **không biết** kết quả (có thể đã ghi sổ). Vì vậy:
-  1. Gửi tối đa 3 lần với **cùng `referenceId`**, giãn cách ngẫu nhiên. wallet-service idempotent nên an toàn.
+  1. Gửi tối đa 3 lần với **cùng `referenceId`**, giãn cách ngẫu nhiên. wallet-service idempotent nên an toàn. Circuit breaker mở giữa chừng thì dừng gửi.
   2. Đã có một lần không rõ kết quả thì lời từ chối ở lần sau **chưa** kết luận được: lệnh cũ có thể vẫn đang chờ khóa và ghi sau đó.
   3. Vẫn chưa rõ thì giữ `PROCESSING`, trả `202 Accepted`.
   4. **RecoveryJob** (mỗi 1 phút; giao dịch vẫn chưa rõ thì xếp xuống cuối hàng) quét giao dịch `PROCESSING` quá 5 phút và **gửi lại đúng lệnh ghi sổ**. wallet-service trả kết quả cũ nếu lệnh đã ghi, nên không cần hỏi trước; lúc này lời từ chối là kết luận.

@@ -2,31 +2,14 @@ spring:
   application:
     name: transaction-service
   config:
-    import: classpath:common.yaml
+    import:
+      - classpath:common.yaml
+      - classpath:database.yaml
+      - classpath:kafka.yaml
   datasource:
     url: ${TRANSACTION_DB_URL}
     username: ${TRANSACTION_DB_USER}
     password: ${TRANSACTION_DB_PASSWORD}
-    hikari:
-      # Bên gọi có giới hạn thời gian chờ: kết nối và mỗi khóa chờ tối đa 1 giây rồi báo lỗi để gửi lại.
-      connection-timeout: 1000
-      connection-init-sql: SET lock_timeout = '1s'
-  jpa:
-    open-in-view: false
-    hibernate:
-      ddl-auto: validate
-  kafka:
-    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
-    admin:
-      # Lúc khởi động, Kafka không trả lời thì không chờ lâu: chuyển tiền không cần Kafka.
-      operation-timeout: 5s
-    producer:
-      acks: all
-      properties:
-        # Kafka chết thì báo lỗi sớm, event vẫn nằm trong outbox và được gửi lại.
-        "[max.block.ms]": 2000
-        "[request.timeout.ms]": 3000
-        "[delivery.timeout.ms]": 5000
   task:
     scheduling:
       pool:
@@ -52,9 +35,3 @@ dwallet:
     monthly: 100000000
 springdoc:
   paths-to-exclude: /internal/**
-management:
-  endpoint:
-    health:
-      group:
-        readiness:
-          include: readinessState,db

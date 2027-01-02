@@ -30,7 +30,8 @@ class UserEventConsumerIT extends AbstractIT {
 
     @AfterEach
     void removeFailure() {
-        jdbcTemplate.execute("DROP TRIGGER IF EXISTS fail_wallet ON accounts");
+        jdbcTemplate.execute("DROP TRIGGER IF EXISTS fail_insert ON accounts");
+        jdbcTemplate.execute("DROP TRIGGER IF EXISTS fail_insert ON processed_events");
     }
 
     @Test
@@ -97,7 +98,7 @@ class UserEventConsumerIT extends AbstractIT {
     @Test
     void shouldMoveMessageToDeadLetterTopicAfterThreeRetries() {
         var userId = UUID.randomUUID();
-        failWalletOf(userId, "check_violation");
+        failInsert("accounts", "owner_id", userId, "check_violation");
 
         send(userId, userRegistered(UUID.randomUUID(), userId));
 
@@ -109,8 +110,25 @@ class UserEventConsumerIT extends AbstractIT {
     void shouldKeepRetryingWhileDatabaseIsUnavailable() {
         //given database that cannot open the wallet for now
         var userId = UUID.randomUUID();
-        failWalletOf(userId, "lock_not_available");
+        failInsert("accounts", "owner_id", userId, "lock_not_available");
         send(userId, userRegistered(UUID.randomUUID(), userId));
+        await().atMost(TIMEOUT).until(() -> attempts() > 4);
+
+        //when it recovers
+        removeFailure();
+
+        //then the wallet is opened
+        awaitWallet(userId);
+    }
+
+    //inbox dùng JdbcClient, không qua Hibernate, nên lỗi được dịch ở chỗ khác
+    @Test
+    void shouldKeepRetryingWhileInboxIsLocked() {
+        //given inbox that cannot record the event for now
+        var userId = UUID.randomUUID();
+        var eventId = UUID.randomUUID();
+        failInsert("processed_events", "event_id", eventId, "lock_not_available");
+        send(userId, userRegistered(eventId, userId));
         await().atMost(TIMEOUT).until(() -> attempts() > 4);
 
         //when it recovers
@@ -130,27 +148,27 @@ class UserEventConsumerIT extends AbstractIT {
         kafkaTemplate.send(UserEventConsumer.TOPIC, key.toString(), message).join();
     }
 
-    //mở ví của user này thì database báo lỗi; sequence đếm số lần thử vì không bị rollback
-    private void failWalletOf(UUID userId, String errorCode) {
-        jdbcTemplate.execute("DROP SEQUENCE IF EXISTS wallet_attempts");
-        jdbcTemplate.execute("CREATE SEQUENCE wallet_attempts");
+    //thêm dòng có id này thì database báo lỗi; sequence đếm số lần thử vì không bị rollback
+    private void failInsert(String table, String column, UUID id, String errorCode) {
+        jdbcTemplate.execute("DROP SEQUENCE IF EXISTS insert_attempts");
+        jdbcTemplate.execute("CREATE SEQUENCE insert_attempts");
         jdbcTemplate.execute("""
-                CREATE OR REPLACE FUNCTION fail_wallet() RETURNS trigger LANGUAGE plpgsql AS $$
+                CREATE OR REPLACE FUNCTION fail_insert() RETURNS trigger LANGUAGE plpgsql AS $$
                 BEGIN
-                    PERFORM nextval('wallet_attempts');
+                    PERFORM nextval('insert_attempts');
                     RAISE EXCEPTION 'failure made by test' USING ERRCODE = TG_ARGV[0];
                 END;
                 $$
                 """);
         jdbcTemplate.execute("""
-                CREATE TRIGGER fail_wallet BEFORE INSERT ON accounts
-                FOR EACH ROW WHEN (NEW.owner_id = '%s') EXECUTE FUNCTION fail_wallet('%s')
-                """.formatted(userId, errorCode));
+                CREATE TRIGGER fail_insert BEFORE INSERT ON %s
+                FOR EACH ROW WHEN (NEW.%s = '%s') EXECUTE FUNCTION fail_insert('%s')
+                """.formatted(table, column, id, errorCode));
     }
 
     private long attempts() {
         return jdbcTemplate.queryForObject(
-                "SELECT CASE WHEN is_called THEN last_value ELSE 0 END FROM wallet_attempts", Long.class);
+                "SELECT CASE WHEN is_called THEN last_value ELSE 0 END FROM insert_attempts", Long.class);
     }
 
     private boolean hasWallet(UUID userId) {

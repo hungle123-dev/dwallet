@@ -1,5 +1,10 @@
 # Cấu hình giống nhau ở mọi service, được nạp bằng spring.config.import.
 spring:
+  datasource:
+    hikari:
+      data-source-properties:
+        # Mặc định, lỗi của PostgreSQL kèm giá trị trong dòng bị lỗi, ví dụ email, và sẽ nằm trong log.
+        "[logServerErrorDetail]": false
   jackson:
     deserialization:
       # Mặc định Jackson đọc 1000.5 thành 1000.

@@ -15,7 +15,8 @@ public class ResilienceConfig {
     @Bean
     public CircuitBreaker userCircuitBreaker() {
         //sai PIN là câu trả lời bình thường, không phải service bị lỗi
-        return CircuitBreaker.of("user-service", settings().ignoreExceptions(UserServiceRejectedException.class).build());
+        return CircuitBreaker.of("user-service",
+                settings().ignoreExceptions(UserServiceRejectedException.class).build());
     }
 
     @Bean

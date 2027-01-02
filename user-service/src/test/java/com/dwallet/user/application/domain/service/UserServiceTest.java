@@ -34,7 +34,8 @@ class UserServiceTest {
 
     private final UserEventPort eventPort = mock(UserEventPort.class);
 
-    private final Clock clock = Clock.fixed(Instant.parse("2026-03-01T00:00:00Z"), ZoneOffset.UTC);
+    //ở Việt Nam đã là 00:30 ngày 01/03
+    private final Clock clock = Clock.fixed(Instant.parse("2026-02-28T17:30:00Z"), ZoneOffset.UTC);
 
     private final UserService service = new UserService(port, eventPort, clock);
 
