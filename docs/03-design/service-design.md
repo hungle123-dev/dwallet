@@ -261,13 +261,13 @@ stateDiagram-v2
 ```text
 POST /api/v1/transfers   (Idempotency-Key: K, user U, body B)
 
-hash = SHA-256(recipientPhone, amount, currency, description)    // không gồm PIN và mã xác thực khuôn mặt
+hash = SHA-256(recipientPhone, amount, currency, description)    // không gồm PIN
 tx = repo.findByUserIdAndIdempotencyKey(U, K)
 if tx exists:
     if tx.requestHash != hash → 422 IDEMPOTENCY_KEY_REUSED
     else → trả theo trạng thái hiện tại của tx (200, 202 hoặc 422), KHÔNG xử lý lại
 else:
-    tra người nhận, kiểm PIN, mã, KYC               // sai thì chưa có giao dịch nào, gõ lại với cùng K được
+    tra người nhận, kiểm PIN, KYC               // sai thì chưa có giao dịch nào, gõ lại với cùng K được
     insert Transaction(status=PROCESSING, ...)     // unique (user_id, idempotency_key):
                                                    // request song song thua → đọc lại, xử lý như nhánh trên
     gọi wallet-service
@@ -285,14 +285,11 @@ Hai request chuyển tiền song song có thể cùng vượt qua bước "kiể
 INSERT INTO limit_usage AS usage (user_id, usage_date, used_amount) VALUES (:user, :date, :amount)
 ON CONFLICT (user_id, usage_date) DO UPDATE SET used_amount = usage.used_amount + :amount
 WHERE usage.used_amount + :amount <= :limit             -- 0 dòng thì LIMIT_EXCEEDED
-RETURNING used_amount                                   -- tổng mới trong ngày
 ```
 
 Hạn mức tháng làm y như vậy trên `monthly_limit_usage`. Luôn trừ và trả theo thứ tự ngày trước, tháng sau, để hai giao dịch không khóa chéo nhau.
 
-**Xác thực khuôn mặt (BR-14)** xét trên tổng mà chính câu lệnh trên trả về. Nếu đọc tổng trước rồi mới cộng, nhiều giao dịch nhỏ gửi cùng lúc sẽ cùng thấy tổng còn thấp và lách được ngưỡng.
-
-Tất cả chạy cùng transaction với lúc tạo giao dịch: vượt hạn mức hoặc thiếu mã thì không có giao dịch nào và không hạn mức nào bị trừ. Giao dịch `FAILED` thì trả lại hạn mức của đúng ngày và tháng đã trừ (ngày tạo giao dịch, giờ Việt Nam). Giao dịch `PROCESSING` vẫn giữ hạn mức. Các mức khai ở `dwallet.limits` trong `application.yaml`.
+Tất cả chạy cùng transaction với lúc tạo giao dịch: vượt hạn mức thì không có giao dịch nào và không hạn mức nào bị trừ. Giao dịch `FAILED` thì trả lại hạn mức của đúng ngày và tháng đã trừ (ngày tạo giao dịch, giờ Việt Nam). Giao dịch `PROCESSING` vẫn giữ hạn mức. Các mức khai ở `dwallet.limits` trong `application.yaml`.
 
 ### 4.6 Xử lý timeout và khôi phục (Recovery)
 - Gọi REST tới wallet bị timeout thì **không biết** kết quả (có thể đã ghi sổ). Vì vậy:
@@ -301,7 +298,7 @@ Tất cả chạy cùng transaction với lúc tạo giao dịch: vượt hạn 
   3. Vẫn chưa rõ thì giữ `PROCESSING`, trả `202 Accepted`.
   4. **RecoveryJob** (mỗi 1 phút; giao dịch vẫn chưa rõ thì xếp xuống cuối hàng) quét giao dịch `PROCESSING` quá 5 phút và **gửi lại đúng lệnh ghi sổ**. wallet-service trả kết quả cũ nếu lệnh đã ghi, nên không cần hỏi trước; lúc này lời từ chối là kết luận.
 - Circuit breaker (mỗi service được gọi một cái): từ một nửa trong 20 lời gọi gần nhất (ít nhất 10 lời gọi) bị lỗi thì ngừng gọi 10 giây. Đang ngừng gọi wallet-service lúc nhận request thì trả `503 DEPENDENCY_UNAVAILABLE` và không tạo giao dịch.
-- Lời gọi kiểm PIN không bao giờ gửi lại, vì mỗi lần sai đều bị đếm và mã xác thực khuôn mặt chỉ dùng được một lần.
+- Lời gọi kiểm PIN không bao giờ gửi lại, vì mỗi lần sai đều bị đếm.
 - Chạy nhiều instance: hai job cùng xử lý một giao dịch không sao, vì sổ cái chống ghi trùng và đổi trạng thái có khóa dòng.
 - Topup ở `AWAITING_PAYMENT` quá `expiresAt` thì `EXPIRED` (ExpiryJob, M4).
 
@@ -319,8 +316,7 @@ Tất cả chạy cùng transaction với lúc tạo giao dịch: vượt hạn 
 |---|---|
 | Onboarding | `POST /api/v1/users/me/onboarding` tạo hồ sơ từ thông tin trong token (`sub`, `email`, `phone_number`), rồi phát `UserRegistered`. Gọi lại không tạo thêm. |
 | PIN | Chỉ lưu mã băm chậm (BCrypt). Đếm số lần sai và khóa 30 phút sau 5 lần (BR-07). Bộ đếm được cập nhật khi đang khóa dòng, và lần nhập sai vẫn được lưu dù request trả lỗi. |
-| KYC (giả lập) | Nộp họ tên, số CCCD và một chuỗi thay cho dữ liệu khuôn mặt → `PENDING`. Job duyệt sau 10 giây: `VERIFIED` nếu số CCCD đủ 12 chữ số và chưa xác minh cho ai khác, còn lại `REJECTED` (được nộp lại), rồi phát `KycStatusChanged`. Tên trên hồ sơ KYC thành tên của người dùng và không đổi được nữa, để người đã xác minh không đổi tên giả làm người khác. Số CCCD được mã hóa, kèm một mã băm để tra trùng; chuỗi khuôn mặt chỉ lưu mã băm. |
-| Xác thực khuôn mặt (giả lập) | User đã KYC gửi lại đúng chuỗi khuôn mặt lúc KYC → nhận mã ngẫu nhiên 256 bit, hạn 5 phút. Mỗi user có một mã, xin mã mới thì mã cũ hết hiệu lực. Mã được kiểm và xóa trong một câu `DELETE`, cùng transaction với kiểm PIN, nên không dùng được hai lần. Sai PIN thì mã còn nguyên. Chỉ lưu HMAC của mã. |
+| KYC (giả lập) | Nộp họ tên và số CCCD → `PENDING`. Job duyệt sau 10 giây: `VERIFIED` nếu số CCCD đủ 12 chữ số và chưa xác minh cho ai khác, còn lại `REJECTED` (được nộp lại), rồi phát `KycStatusChanged`. Tên trên hồ sơ KYC thành tên của người dùng và không đổi được nữa, để người đã xác minh không đổi tên giả làm người khác. Số CCCD được mã hóa, kèm một mã băm để tra trùng. |
 | Tra cứu SĐT | `GET /api/v1/users/lookup?phone=` trả tên đã che. Giới hạn 10 lần/phút/user (M5). |
 
 ---

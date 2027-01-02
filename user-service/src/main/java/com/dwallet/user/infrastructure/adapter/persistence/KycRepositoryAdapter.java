@@ -32,7 +32,6 @@ public class KycRepositoryAdapter implements KycRepositoryPort {
                 .fullName(application.fullName())
                 .idNumberEncrypted(cipher.encrypt(application.idNumber()))
                 .idNumberHash(hash.of(application.idNumber()))
-                .faceHash(hash.of(application.faceSample()))
                 .status(KycStatus.PENDING)
                 .createdAt(createdAt)
                 .build());
@@ -53,11 +52,6 @@ public class KycRepositoryAdapter implements KycRepositoryPort {
     @Override
     public boolean isIdNumberVerified(String idNumber) {
         return repository.existsByIdNumberHashAndStatus(hash.of(idNumber), KycStatus.VERIFIED);
-    }
-
-    @Override
-    public boolean isVerifiedFace(UUID userId, String faceSample) {
-        return repository.existsByUserIdAndStatusAndFaceHash(userId, KycStatus.VERIFIED, hash.of(faceSample));
     }
 
     @Override

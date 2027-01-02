@@ -36,7 +36,7 @@ gantt
 | **M1: Skeleton** | Khung chạy được end-to-end | CI, Docker Compose với PostgreSQL và Keycloak, module `common`, user-service (tạo và xem hồ sơ), api-gateway | `docker compose up` xong gọi được `GET /api/v1/users/me` qua gateway với token thật |
 | **M2: Ledger, ví & P2P** | Lõi tiền tệ đúng đắn, ví tạo đúng luồng thật | user-service (onboarding, PIN, lookup), wallet-service (ledger, posting, sao kê), Outbox/Inbox + DLT, `UserRegistered` → tạo ví, transaction-service (P2P, idempotency, hạn mức) | TC-LED-01..07, 11, TC-CON-01..03, TC-TRX-01..04, 09, TC-SEC-01..03, TC-MSG-01..04 pass. Ví `ACTIVE` ≤ 5 giây sau onboarding. Coverage logic nghiệp vụ ≥ 80% |
 | **M3: Thông báo** | Event giao dịch và thông báo | Event `TransactionCompleted`/`Failed`, notification-service + Mailpit, retry topic, replay DLT | Email gửi đúng, không trùng. E2E onboarding → chuyển tiền → 2 email |
-| **M4: Nạp/Rút** | Saga với hệ thống ngoài | payment-simulator, payment-service (webhook HMAC, payout), saga topup/withdraw, expiry, recovery job, reconciliation, KYC (chưa KYC thì không chuyển được tiền), hạn mức tháng, xác thực thêm khi vượt ngưỡng, chức năng admin | TC-LED-08..10, TC-CON-05, TC-TRX-05..08, TC-SEC-04, E2E #1–3 pass |
+| **M4: Nạp/Rút** | Saga với hệ thống ngoài | payment-simulator, payment-service (webhook HMAC, payout), saga topup/withdraw, expiry, recovery job, reconciliation, KYC (chưa KYC thì không chuyển được tiền), hạn mức tháng, chức năng admin | TC-LED-08..10, TC-CON-05, TC-TRX-05..08, TC-SEC-04, E2E #1–3 pass |
 | **M5: Hardening** | Sẵn sàng để demo | OTel tracing, dashboards, alerts, rate limit, masking log, security tests, OWASP checklist | Dashboard hiển thị được một giao dịch từ đầu tới cuối. TC-SEC-*, TC-CON-04 pass |
 | **M6: Showcase** | Gây ấn tượng khi review | Helm chart + kind, k6 report, chaos demo, README có GIF demo, sơ đồ cập nhật | NFR-PERF-01 đạt. README hoàn chỉnh |
 | **M7: Gần với ví thật** | Dùng được như một ví điện tử phổ thông | Liên kết ngân hàng (giả lập), OTP và gắn thiết bị, mã người nhận có chữ ký, QR nhận tiền, giao diện web | Chuyển tiền bằng QR từ giao diện web, trên thiết bị đã xác minh |
@@ -52,7 +52,7 @@ gantt
 | M3 | FR-TRF-05 |
 | M4 | FR-USR-04; FR-WAL-03; FR-TOP-01..04; FR-WDR-01..04; FR-ADM-01..03; FR-REC-01..03 |
 
-M4 còn thêm ba luật theo quy định về ví điện tử ([SRS §4](../01-requirements/SRS.md#khác-với-quy-định-ví-điện-tử-việt-nam)): BR-04, BR-13 và BR-14. M5 và M6 không thêm chức năng. M7 làm sau cùng, yêu cầu chi tiết cũng thêm vào SRS khi bắt đầu.
+M4 còn thêm hai luật theo quy định về ví điện tử ([SRS §4](../01-requirements/SRS.md#khác-với-quy-định-ví-điện-tử-việt-nam)): BR-04 và BR-13. M5 và M6 không thêm chức năng. M7 làm sau cùng, yêu cầu chi tiết cũng thêm vào SRS khi bắt đầu.
 
 ---
 

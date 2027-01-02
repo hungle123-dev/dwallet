@@ -18,7 +18,7 @@ public class KycWebAdapter {
 
     public KycResponseDTO submitMyKyc(KycRequestDTO request) {
         var user = port.submit(new KycApplication(
-                currentUser.id(), request.getFullName(), request.getIdNumber(), request.getFaceSample()));
+                currentUser.id(), request.getFullName(), request.getIdNumber()));
         return new KycResponseDTO().kycStatus(user.getKycStatus().name());
     }
 

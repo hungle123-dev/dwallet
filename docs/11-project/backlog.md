@@ -69,7 +69,7 @@ Danh sách việc theo thứ tự làm, mỗi dòng là một Pull Request. Mụ
 - [ ] Luồng nạp tiền, gồm cả hết hạn và thanh toán đến muộn (FR-TOP-01, FR-TOP-03, FR-TOP-04)
 - [x] KYC giả lập (FR-USR-04), gửi email kết quả; mỗi service có DLT riêng
 - [x] Chưa KYC thì không chuyển được tiền; thêm hạn mức tháng (BR-04, BR-13)
-- [x] Xác thực khuôn mặt giả lập khi giao dịch vượt ngưỡng (FR-USR-06, BR-14)
+- [x] Bỏ xác thực khuôn mặt giả lập: làm rối luồng chuyển tiền mà không phục vụ mục tiêu học tập
 - [ ] payment-service: chi hộ, gửi lại khi cổng thanh toán không trả lời
 - [ ] Luồng rút tiền, hoàn tiền khi chi hộ thất bại; khôi phục giao dịch nạp và rút bị treo (FR-WDR-01..04, FR-REC-03)
 - [ ] Job kiểm bất biến sổ cái (FR-REC-02)

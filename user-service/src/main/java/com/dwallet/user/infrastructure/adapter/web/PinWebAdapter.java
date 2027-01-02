@@ -23,7 +23,7 @@ public class PinWebAdapter {
     }
 
     public UserSummaryDTO verifyPin(UUID userId, PinVerificationDTO request) {
-        return UserSummaryMapper.toDTO(port.verifyPin(userId, request.getPin(), request.getFaceCheckToken()));
+        return UserSummaryMapper.toDTO(port.verifyPin(userId, request.getPin()));
     }
 
 }

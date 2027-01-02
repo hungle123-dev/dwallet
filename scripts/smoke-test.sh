@@ -55,9 +55,9 @@ expect 204 PUT /api/v1/users/me/pin '' "$alice" '{"pin":"281947","currentPin":"2
 
 # KYC được duyệt sau 10 giây. Chạy lại trên dữ liệu cũ thì đã được duyệt từ trước.
 expect '202|409' POST /api/v1/users/me/kyc '' "$alice" \
-    '{"fullName":"Alice Nguyen","idNumber":"001099000001","faceSample":"face-of-alice"}'
+    '{"fullName":"Alice Nguyen","idNumber":"001099000001"}'
 expect '202|409' POST /api/v1/users/me/kyc '' "$bob" \
-    '{"fullName":"Bob Tran","idNumber":"001099000002","faceSample":"face-of-bob"}'
+    '{"fullName":"Bob Tran","idNumber":"001099000002"}'
 for token in "$alice" "$bob"; do
     for _ in {1..20}; do
         curl -s -H "Authorization: Bearer $token" "$BASE_URL/api/v1/users/me" | grep -qF '"kycStatus":"VERIFIED"' && break
@@ -114,19 +114,12 @@ if [[ "$(emails)" != 2 ]]; then
 fi
 echo "OK      alice and bob each got one email"
 
-# Trên 10 triệu phải kèm mã xác thực khuôn mặt, mỗi mã dùng được một lần. Chuyển nhiều hơn số dư nên tiền không đi.
+# Chuyển nhiều hơn số dư thì sổ cái từ chối. Quá hạn mức mỗi giao dịch thì không tới được sổ cái nên bỏ qua.
 too_much="$(( $(balance "$alice") + 1 ))"
-(( too_much > 10000000 )) || too_much=10000001
-large() {
-    echo "{\"recipientPhone\":\"+84900000002\",\"amount\":{\"amount\":$too_much,\"currency\":\"VND\"},\"pin\":\"281947\"$1}"
-}
 if (( too_much <= 20000000 )); then
-    expect 422 POST /api/v1/transfers '"code":"FACE_CHECK_REQUIRED"' "$alice" "$(large '')" "Idempotency-Key: $(new_key)"
-    expect 201 POST /api/v1/users/me/face-checks '"faceCheckToken"' "$alice" '{"faceSample":"face-of-alice"}'
-    face="$(sed -E 's/.*"faceCheckToken":"([^"]+)".*/\1/' "$BODY")"
-    face=",\"faceCheckToken\":\"$face\""
-    expect 422 POST /api/v1/transfers '"code":"INSUFFICIENT_FUNDS"' "$alice" "$(large "$face")" "Idempotency-Key: $(new_key)"
-    expect 422 POST /api/v1/transfers '"code":"INVALID_FACE_CHECK"' "$alice" "$(large "$face")" "Idempotency-Key: $(new_key)"
+    expect 422 POST /api/v1/transfers '"code":"INSUFFICIENT_FUNDS"' "$alice" \
+        "{\"recipientPhone\":\"+84900000002\",\"amount\":{\"amount\":$too_much,\"currency\":\"VND\"},\"pin\":\"281947\"}" \
+        "Idempotency-Key: $(new_key)"
 fi
 
 # Thu tiền: mở phiên qua payment-service, trả tiền ở cổng thanh toán giả lập, kết quả về bằng webhook qua gateway.

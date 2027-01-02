@@ -38,8 +38,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @ExtendWith(OutputCaptureExtension.class)
 class KycIT extends AbstractIT {
 
-    private static final String FACE = "face of the test user";
-
     @Autowired
     private KycService kycService;
 
@@ -68,14 +66,12 @@ class KycIT extends AbstractIT {
         //and one event is announced
         assertEquals(List.of("PENDING VERIFIED null " + user.email()), kycEventsOf(user));
 
-        //and id number and face are neither stored nor logged as plain text
+        //and id number is neither stored nor logged as plain text
         var stored = jdbcTemplate.queryForObject(
                 "SELECT encode(id_number_encrypted, 'escape') || s::text FROM kyc_submissions s WHERE user_id = ?",
                 String.class, user.id());
         assertFalse(stored.contains(idNumber));
-        assertFalse(stored.contains(FACE));
         assertFalse(output.getAll().contains(idNumber));
-        assertFalse(output.getAll().contains(FACE));
     }
 
     @Test
@@ -120,7 +116,7 @@ class KycIT extends AbstractIT {
     @Test
     void shouldAcceptOneOfManySubmissionsSentAtTheSameTime() throws Exception {
         var user = onboardedUser();
-        var application = new KycApplication(user.id(), "Nguyễn Thị Lan", idNumber, FACE);
+        var application = new KycApplication(user.id(), "Nguyễn Thị Lan", idNumber);
 
         var outcomes = runTogether(List.<Callable<?>>of(
                 () -> kycService.submit(application),
@@ -189,10 +185,10 @@ class KycIT extends AbstractIT {
     @ParameterizedTest
     @ValueSource(strings = {
             "{}",
-            "{\"fullName\":\" \",\"idNumber\":\"001099012345\",\"faceSample\":\"x\"}",
-            "{\"fullName\":\"Lan\",\"idNumber\":\"\",\"faceSample\":\"x\"}",
-            "{\"fullName\":\"Lan\",\"idNumber\":\"001099012345001099012345\",\"faceSample\":\"x\"}",
-            "{\"fullName\":\"Lan\",\"idNumber\":\"001099012345\"}"
+            "{\"fullName\":\" \",\"idNumber\":\"001099012345\"}",
+            "{\"fullName\":\"Lan\",\"idNumber\":\"\"}",
+            "{\"fullName\":\"Lan\",\"idNumber\":\"001099012345001099012345\"}",
+            "{\"fullName\":\"Lan\"}"
     })
     void shouldRejectIncompleteSubmission(String body) {
         var user = onboardedUser();
@@ -214,8 +210,8 @@ class KycIT extends AbstractIT {
 
     private Response submit(NewUser user, String number) {
         return submitBody(user, """
-                {"fullName":"Nguyễn Thị Lan","idNumber":"%s","faceSample":"%s"}
-                """.formatted(number, FACE));
+                {"fullName":"Nguyễn Thị Lan","idNumber":"%s"}
+                """.formatted(number));
     }
 
     private Response submitBody(NewUser user, String body) {
